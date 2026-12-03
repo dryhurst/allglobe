@@ -675,8 +675,8 @@ let toastT;const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='
 /* ───────────────────────── camera + interaction ───────────────────────── */
 const cam={lat:30,lon:-60,dist:6,tLat:38,tLon:-97,tDist:3.5};let spin=true,spinPause=0,sunLive=false,W=1,H=1;
 function fly(lat,lon,dist){cam.tLat=lat;let d=((lon-cam.tLon)%360+540)%360-180;cam.tLon+=d;if(dist)cam.tDist=dist}
-const small=()=>innerWidth<=720;
-function resize(){W=innerWidth;H=innerHeight;renderer.setSize(W,H,false);camera.aspect=W/H;camera.fov=W/H<1.15?2*Math.atan(Math.tan(20*D2R)*1.15/(W/H))/D2R:40;camera.setViewOffset(W,H,0,H*(small()?.2:.045),W,H);camera.updateProjectionMatrix()}
+const small=()=>innerWidth<=720;let sheet=false;const sheetOpen=()=>small()&&!($('#left').classList.contains('shut')&&$('#right').classList.contains('shut'));
+function resize(){W=innerWidth;H=innerHeight;renderer.setSize(W,H,false);camera.aspect=W/H;camera.fov=W/H<1.15?2*Math.atan(Math.tan(20*D2R)*1.15/(W/H))/D2R:40;sheet=sheetOpen();camera.setViewOffset(W,H,0,H*(sheet?.2:.045),W,H);camera.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
 const ptrs=new Map;let dragged=0,pinch=0,mouse=null,hover=null;
 canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);dragged=0;canvas.classList.add('drag');if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1])}});
@@ -746,7 +746,7 @@ function boot(){
 const sunNow=()=>{const d=new Date,doy=(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())-Date.UTC(d.getUTCFullYear(),0,0))/864e5,h=d.getUTCHours()+d.getUTCMinutes()/60;return ll2v(-23.44*Math.cos(2*Math.PI*(doy+10)/365),-(h-12)*15)};
 let lastPick=0;
 function frame(now){
-  requestAnimationFrame(frame);uTime.value=now/1000;
+  requestAnimationFrame(frame);uTime.value=now/1000;if(sheetOpen()!==sheet)resize();
   if(spin&&now>spinPause&&!ptrs.size&&!SEL)cam.tLon+=.018;
   cam.lat=lerp(cam.lat,cam.tLat,.09);cam.lon=lerp(cam.lon,cam.tLon,.09);cam.dist=lerp(cam.dist,cam.tDist,.09);
   camera.position.copy(ll2v(cam.lat,cam.lon,cam.dist));camera.lookAt(0,0,0);camera.updateMatrixWorld();
