@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AllGlobe: live U.S. open data on one globe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1a0f26; --glass:rgba(30,15,42,.74); --glass2:rgba(52,24,58,.72); --line:rgba(255,214,170,.16);
+  --cream:#ffeeda; --dim:#d9b7a6; --mute:#a98b93; --orange:#ff8a3d; --gold:#ffc66b; --rose:#e8506e; --teal:#42d6c4;
+  --disp:"Josefin Sans","Futura","Century Gothic","Avenir Next","Trebuchet MS",sans-serif;
+  --body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#1b1035;color:var(--cream);font:14px/1.45 var(--body)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+a{color:var(--gold)}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#gl.drag{cursor:grabbing} #gl.hot{cursor:pointer}
+#ridges{position:fixed;left:-2%;bottom:0;width:104%;height:25vh;pointer-events:none;z-index:1}
+#ridges path,#ridges g{transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+.glass{background:var(--glass);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px rgba(10,3,20,.45)}
+.cap{font:600 11px/1 var(--disp);letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
+
+/* top bar */
+#top{position:fixed;z-index:5;top:14px;left:16px;right:16px;display:flex;align-items:center;gap:12px;pointer-events:none}
+#top>*{pointer-events:auto}
+#brand{display:flex;align-items:baseline;gap:10px;padding:10px 16px 7px}
+#brand b{font:700 21px/1 var(--disp);letter-spacing:.3em;color:var(--cream)}
+#brand b i{font-style:normal;color:var(--orange)}
+#brand span{font:400 12px/1 var(--disp);letter-spacing:.12em;color:var(--dim);text-transform:uppercase}
+#vitals{margin-left:auto;display:flex;gap:0;padding:0;overflow:hidden}
+.vit{padding:8px 14px 6px;border-left:1px solid var(--line);min-width:84px}
+.vit:first-child{border-left:0}
+.vit small{display:block;font:600 9.5px/1 var(--disp);letter-spacing:.18em;color:var(--mute);text-transform:uppercase;margin-bottom:5px}
+.vit strong{font:600 15px/1 var(--disp);letter-spacing:.04em;color:var(--cream);font-variant-numeric:tabular-nums}
+.tbtn{padding:11px 14px 8px;font:600 11px/1 var(--disp);letter-spacing:.18em;text-transform:uppercase}
+.tbtn:hover{color:var(--gold)}
+
+/* panels */
+.panel{position:fixed;z-index:4;top:74px;bottom:92px;width:332px;display:flex;flex-direction:column;overflow:hidden;transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .25s}
+#left{left:16px} #right{right:16px}
+#left.shut{transform:translateX(-112%);opacity:0;pointer-events:none}
+#right.shut{transform:translateX(112%);opacity:0;pointer-events:none}
+.phead{padding:16px 16px 10px;border-bottom:1px solid var(--line)}
+.phead h2{margin:0 0 3px;font:700 17px/1.1 var(--disp);letter-spacing:.14em;text-transform:uppercase}
+.phead p{margin:0;color:var(--dim);font-size:12.5px}
+.scroll{overflow:auto;flex:1;scrollbar-width:thin;scrollbar-color:rgba(255,200,150,.25) transparent}
+#q,#fq{width:100%;margin-top:10px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(10,4,18,.45);outline:0}
+#q:focus,#fq:focus{border-color:var(--orange)}
+#q::placeholder,#fq::placeholder{color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{padding:6px 10px 4px;border-radius:99px;border:1px solid var(--line);font:600 10.5px/1 var(--disp);letter-spacing:.12em;text-transform:uppercase;color:var(--dim);white-space:nowrap}
+.chip:hover{border-color:var(--gold);color:var(--cream)}
+.chip.on{background:var(--orange);border-color:var(--orange);color:#2a0f1c}
+.chip.scene{border-style:dashed}
+.chip.off{opacity:.4;text-decoration:line-through}
+.chip em{font-style:normal;opacity:.65;margin-left:4px}
+
+.lay{border-bottom:1px solid rgba(255,214,170,.08)}
+.lrow{display:flex;align-items:center;gap:10px;padding:10px 14px 10px 16px;cursor:pointer}
+.lrow:hover{background:rgba(255,160,90,.07)}
+.glyph{width:26px;height:26px;flex:none;border-radius:8px;display:grid;place-items:center;background:rgba(10,4,18,.5);border:1px solid var(--line);font-size:13px}
+.lname{flex:1;min-width:0}
+.lname b{display:block;font:600 13.5px/1.2 var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lname small{color:var(--mute);font-size:11px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lname small.err{color:#ff8f8f}
+.sw{flex:none;width:38px;height:22px;border-radius:99px;background:rgba(255,255,255,.1);border:1px solid var(--line);position:relative;transition:.2s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--dim);transition:.2s}
+.lay.on .sw{background:var(--orange);border-color:var(--orange)} .lay.on .sw::after{left:18px;background:#fff7ea}
+.lay.busy .sw::after{animation:pulse .7s infinite alternate}
+@keyframes pulse{to{opacity:.3}}
+.lbody{display:none;padding:2px 16px 14px 52px;font-size:12.5px;color:var(--dim)}
+.lay.open .lbody{display:block}
+.lbody p{margin:0 0 8px}
+.lbody label{display:block;font:600 10px/1 var(--disp);letter-spacing:.16em;text-transform:uppercase;color:var(--mute);margin:10px 0 6px}
+.lbody input[type=range]{width:100%;accent-color:var(--orange)}
+.lbody select{width:100%;padding:6px 8px;border-radius:8px;background:rgba(10,4,18,.5);border:1px solid var(--line)}
+.lbody select option{background:#2a1433}
+.leg{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:8px;font-size:11.5px}
+.leg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.mini{display:inline-block;margin:10px 8px 0 0;padding:6px 10px 4px;border-radius:8px;border:1px solid var(--line);font:600 10px/1 var(--disp);letter-spacing:.14em;text-transform:uppercase;color:var(--cream)}
+.mini:hover{border-color:var(--gold);color:var(--gold)}
+
+/* feed + detail */
+.fitem{display:flex;gap:10px;align-items:center;padding:9px 14px 9px 16px;border-bottom:1px solid rgba(255,214,170,.07);cursor:pointer;width:100%;text-align:left}
+.fitem:hover{background:rgba(255,160,90,.08)}
+.fitem i{flex:none;width:9px;height:9px;border-radius:50%}
+.fitem div{flex:1;min-width:0}
+.fitem b{display:block;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fitem small{display:block;color:var(--mute);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fitem span{flex:none;font:600 12px/1 var(--disp);color:var(--gold);font-variant-numeric:tabular-nums}
+.empty{padding:26px 20px;color:var(--dim);text-align:center}
+#detail{display:none;flex-direction:column;flex:1;min-height:0}
+#right.det #detail{display:flex} #right.det #feedwrap{display:none}
+#feedwrap{display:flex;flex-direction:column;flex:1;min-height:0}
+#dbody{padding:14px 16px 18px}
+#dbody h3{margin:8px 0 4px;font:700 19px/1.2 var(--disp);letter-spacing:.03em}
+#dbody .sub{color:var(--dim);margin-bottom:12px}
+.tag{display:inline-block;padding:5px 9px 3px;border-radius:99px;font:700 10px/1 var(--disp);letter-spacing:.16em;text-transform:uppercase;color:#2a0f1c}
+table.kv{width:100%;border-collapse:collapse;font-size:12.5px;margin:6px 0}
+table.kv td{padding:6px 0;border-bottom:1px solid rgba(255,214,170,.09);vertical-align:top}
+table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
+.more{margin-top:12px;padding:12px;border-radius:12px;background:rgba(10,4,18,.42);border:1px solid var(--line);font-size:12.5px}
+.more h4{margin:0 0 8px}
+.more img{width:100%;border-radius:8px;display:block;margin-top:8px}
+.more pre{white-space:pre-wrap;font:12px/1.45 var(--body);margin:6px 0 0;max-height:220px;overflow:auto;color:var(--dim)}
+.bar{height:8px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden;margin:3px 0 9px}
+.bar i{display:block;height:100%;border-radius:9px}
+.back{padding:12px 16px 9px;border-bottom:1px solid var(--line);text-align:left;font:600 11px/1 var(--disp);letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
+.fc{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid rgba(255,214,170,.08)}
+.fc b{flex:none;width:92px;color:var(--cream)} .fc span{color:var(--dim)}
+
+/* dock */
+#dock{position:fixed;z-index:5;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:99px;max-width:calc(100vw - 24px);overflow:auto;scrollbar-width:none}
+#dock .sep{width:1px;height:20px;background:var(--line);margin:0 4px;flex:none}
+#dock .chip{border-color:transparent}
+#dock .chip:hover{border-color:var(--line)}
+#dock .chip.on{background:rgba(255,138,61,.18);color:var(--gold);border-color:rgba(255,138,61,.5)}
+
+#tip{position:fixed;z-index:6;pointer-events:none;padding:8px 11px;border-radius:10px;max-width:280px;display:none;font-size:12.5px}
+#tip b{display:block} #tip small{color:var(--dim)}
+#ret{position:fixed;z-index:3;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:2px solid #fff3df;box-shadow:0 0 0 2px rgba(255,138,61,.7),0 0 22px rgba(255,138,61,.9);pointer-events:none;display:none;animation:ret 1.6s infinite ease-in-out}
+@keyframes ret{50%{transform:scale(1.18);opacity:.65}}
+#boot{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:linear-gradient(#1b1035,#4a2350 55%,#c4523f 85%,#f6a25b);transition:opacity .8s;text-align:center}
+#boot.gone{opacity:0;pointer-events:none}
+#boot b{font:700 34px/1 var(--disp);letter-spacing:.4em;display:block;margin-bottom:14px}
+#boot span{font:400 13px/1 var(--disp);letter-spacing:.24em;text-transform:uppercase;color:var(--gold)}
+#toast{position:fixed;z-index:9;left:50%;top:78px;transform:translateX(-50%);padding:9px 14px;border-radius:10px;display:none;font-size:12.5px}
+@media (max-width:900px){
+  #brand span,#vitals .vit:nth-child(n+3){display:none}
+}
+@media (max-width:720px){
+  #top{top:10px;left:10px;right:10px;gap:6px}
+  #vitals{display:none} #bRight{margin-left:auto}
+  #brand{padding:10px 12px 7px} #brand b{font-size:16px;letter-spacing:.22em}
+  .tbtn{padding:11px 10px 8px;letter-spacing:.12em}
+  .panel{top:auto;left:10px!important;right:10px!important;width:auto;height:50vh;bottom:74px}
+  #left.shut,#right.shut{transform:translateY(115%)}
+  #dock{bottom:10px;left:10px;right:10px;transform:none;justify-content:flex-start}
+  #ridges{height:16vh}
+}
+@media (prefers-reduced-motion:reduce){#ret{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<svg id="ridges" viewBox="0 0 2400 420" preserveAspectRatio="none" aria-hidden="true"></svg>
+
+<div id="top">
+  <div id="brand" class="glass"><b>ALL<i>GLOBE</i></b><span>Live U.S. open data</span></div>
+  <button class="glass tbtn" id="bLeft" title="Show or hide the layer picker">Layers</button>
+  <div id="vitals" class="glass">
+    <div class="vit"><small>UTC</small><strong id="vClock">--:--:--</strong></div>
+    <div class="vit"><small>On globe</small><strong id="vCount">0</strong></div>
+    <div class="vit" title="NOAA planetary K index: geomagnetic activity, 0 to 9"><small>Kp index</small><strong id="vKp">…</strong></div>
+    <div class="vit" title="U.S. Treasury: total public debt outstanding"><small>U.S. debt</small><strong id="vDebt">…</strong></div>
+  </div>
+  <button class="glass tbtn" id="bRight" title="Show or hide the dispatch feed">Dispatch</button>
+</div>
+
+<aside id="left" class="panel glass">
+  <div class="phead">
+    <h2>Field guide</h2>
+    <p>Switch on a source. Every one is live, public, and keyless.</p>
+    <input id="q" type="search" placeholder="Search sources…  ( / )" autocomplete="off">
+    <div class="chips" id="scenes"></div>
+    <div class="chips" id="cats"></div>
+  </div>
+  <div class="scroll" id="layers"></div>
+</aside>
+
+<aside id="right" class="panel glass">
+  <div id="feedwrap">
+    <div class="phead">
+      <h2>Dispatch</h2>
+      <p id="fsub">What the active sources are reporting right now.</p>
+      <div class="chips" id="ftabs"></div>
+      <input id="fq" type="search" placeholder="Filter this list…" autocomplete="off">
+      <div class="chips"><button class="chip" id="fsort">Sort: biggest</button></div>
+    </div>
+    <div class="scroll" id="feed"></div>
+  </div>
+  <div id="detail">
+    <button class="back" id="dback">← Back to dispatch</button>
+    <div class="scroll"><div id="dbody"></div></div>
+  </div>
+</aside>
+
+<div id="dock" class="glass">
+  <button class="chip" data-fly="38,-97,3.5">Lower 48</button>
+  <button class="chip" data-fly="63,-152,2.6">Alaska</button>
+  <button class="chip" data-fly="20.6,-157.3,1.9">Hawaii</button>
+  <button class="chip" data-fly="18.2,-66.4,1.8">Puerto Rico</button>
+  <button class="chip" data-fly="25,-100,4.6">Whole Earth</button>
+  <span class="sep"></span>
+  <button class="chip on" id="bSpin" title="Slowly rotate the globe">Spin</button>
+  <button class="chip" id="bSun" title="Golden hour keeps your view lit. Live sun shows real day and night.">Golden hour</button>
+  <button class="chip" id="bBase" title="Swap the surface for yesterday's NASA satellite mosaic, with real clouds">Blue Marble</button>
+</div>
+
+<div id="tip" class="glass"></div>
+<div id="ret"></div>
+<div id="toast" class="glass"></div>
+<div id="boot"><div><b>ALLGLOBE</b><span>Climbing the lookout tower…</span></div></div>
+
+<script type="module">
+import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+
+/* ───────────────────────── helpers ───────────────────────── */
+const $=s=>document.querySelector(s), D2R=Math.PI/180;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=u=>/^https?:\/\//i.test(u||'')?u:'';
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)), lerp=(a,b,t)=>a+(b-a)*t;
+const nf=(n,d=0)=>n==null||isNaN(n)?'n/a':Number(n).toLocaleString('en-US',{maximumFractionDigits:d});
+const ll2v=(lat,lon,r=1)=>{const a=lat*D2R,o=lon*D2R,c=Math.cos(a);return new THREE.Vector3(r*c*Math.cos(o),r*Math.sin(a),-r*c*Math.sin(o))};
+const ago=ts=>{if(!ts)return'';const s=(Date.now()-ts)/1e3;if(s<0){const f=-s;return f<3600?`in ${Math.round(f/60)} min`:f<172800?`in ${Math.round(f/3600)} h`:`in ${Math.round(f/86400)} d`}
+  return s<90?`${Math.round(s)}s ago`:s<5400?`${Math.round(s/60)} min ago`:s<172800?`${Math.round(s/3600)} h ago`:`${Math.round(s/86400)} d ago`};
+const dt=ts=>ts?new Date(ts).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}):'n/a';
+const ramp=(v,stops)=>{let c=stops[0][1];for(const[s,col]of stops)if(v>=s)c=col;return c};
+async function J(url,opt={}){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),opt.ms||45000);
+  try{const r=await fetch(url,{signal:ac.signal,headers:opt.headers||{}});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}
+  catch(e){throw new Error(e.name==='AbortError'?'Timed out':e.message)}finally{clearTimeout(t)}}
+const arc=q=>`${q}&f=geojson`;
+const ST={AL:[32.8,-86.8],AK:[64.2,-152.5],AZ:[34.2,-111.7],AR:[34.9,-92.4],CA:[37.2,-119.4],CO:[39,-105.5],CT:[41.6,-72.7],DE:[39,-75.5],DC:[38.9,-77],FL:[28.6,-82.4],GA:[32.7,-83.4],HI:[20.3,-156.4],ID:[44.4,-114.6],IL:[40,-89.2],IN:[39.9,-86.3],IA:[42.1,-93.5],KS:[38.5,-98.4],KY:[37.5,-85.3],LA:[31.1,-92],ME:[45.4,-69.2],MD:[39,-76.8],MA:[42.3,-71.8],MI:[44.3,-85.4],MN:[46.3,-94.3],MS:[32.7,-89.7],MO:[38.4,-92.5],MT:[47,-109.6],NE:[41.5,-99.8],NV:[39.3,-116.6],NH:[43.7,-71.6],NJ:[40.2,-74.7],NM:[34.4,-106.1],NY:[42.9,-75.5],NC:[35.6,-79.4],ND:[47.5,-100.5],OH:[40.3,-82.8],OK:[35.6,-97.5],OR:[43.9,-120.6],PA:[40.9,-77.8],RI:[41.7,-71.6],SC:[33.9,-80.9],SD:[44.4,-100.2],TN:[35.9,-86.4],TX:[31.5,-99.3],UT:[39.3,-111.7],VT:[44.1,-72.7],VA:[37.5,-78.9],WA:[47.4,-120.5],WV:[38.6,-80.6],WI:[44.6,-89.9],WY:[43,-107.6],PR:[18.2,-66.4],VI:[18,-64.8],GU:[13.4,144.8],AS:[-14.3,-170.7],MP:[15.2,145.75]};
+// polygons → [{outer:[[lon,lat]…], holes:[…]}]
+const polys=g=>!g?[]:g.type==='Polygon'?[{outer:g.coordinates[0],holes:g.coordinates.slice(1)}]:g.type==='MultiPolygon'?g.coordinates.map(p=>({outer:p[0],holes:p.slice(1)})):g.type==='GeometryCollection'?(g.geometries||[]).flatMap(polys):[];
+const thin=(ring,max=260)=>{if(ring.length<=max)return ring;const k=Math.ceil(ring.length/max),o=ring.filter((_,i)=>i%k===0);o.push(ring[ring.length-1]);return o};
+const centroid=ring=>{const v=new THREE.Vector3();for(const[lo,la]of ring)v.add(ll2v(la,lo));v.normalize();return[Math.asin(v.y)/D2R,Math.atan2(-v.z,v.x)/D2R]};
+
+/* ───────────────────────── sources ─────────────────────────
+   Each source: one keyless, CORS-open endpoint and its own visual language.
+   item = {id,lat,lon,m (metric),sz 0..1,c color,t title,d subtitle,ts,cat,url,rows,alt,paths,fill,raw} */
+const SHAPE={disc:0,ripple:1,volcano:2,flame:3,diamond:4,spiral:5,drop:6,breath:7,haze:8,star:9,stamp:10,plus:11,plane:12,sweep:13,pine:14};
+const quakeCol=m=>ramp(m,[[0,'#ffe9a8'],[3,'#ffc24d'],[4.5,'#ff8433'],[6,'#ff2e63']]);
+const aqiCol=a=>ramp(a,[[0,'#63e06b'],[51,'#ffe24d'],[101,'#ff9a3c'],[151,'#ff4d4d'],[201,'#b06cff'],[301,'#a0304f']]);
+const aqiName=a=>ramp(a,[[0,'Good'],[51,'Moderate'],[101,'Unhealthy for sensitive groups'],[151,'Unhealthy'],[201,'Very unhealthy'],[301,'Hazardous']]);
+
+const LAYERS=[
+{id:'quakes',cat:'Earth',icon:'◎',name:'Earthquakes',agency:'USGS',color:'#ffc24d',every:60,replay:true,
+ desc:'Every located earthquake as a spreading seismic ripple. Bigger and redder means stronger.',
+ look:'Seismic ripples',viz:{shape:SHAPE.ripple,size:[16,74]},
+ variants:{week:'Past 7 days, M2.5+',day:'Past 24 hours, all',month:'Past 30 days, M4.5+'},variant:'week',
+ url:L=>`https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/${{week:'2.5_week',day:'all_day',month:'4.5_month'}[L.variant]}.geojson`,
+ metric:{label:'Minimum magnitude',stops:[-9,1,2,3,4,5,6,7],fmt:v=>v<0?'All':'M'+v+'+'},
+ legend:[['#ffe9a8','under M3'],['#ffc24d','M3 to 4.5'],['#ff8433','M4.5 to 6'],['#ff2e63','M6+']],
+ fmt:it=>'M '+(it.m??0).toFixed(1),
+ parse:j=>j.features.filter(f=>f.geometry).map(f=>{const p=f.properties,[lon,lat,dep]=f.geometry.coordinates,m=p.mag??0;return{id:f.id,lat,lon,m,sz:clamp(m/8,0,1),c:quakeCol(m),t:`M ${m.toFixed(1)}: ${p.place||'Unknown location'}`,d:ago(p.time),ts:p.time,url:p.url,
+   rows:[['Magnitude',m.toFixed(1)+' '+(p.magType||'')],['Depth',nf(dep,1)+' km'],['When',dt(p.time)],['Felt reports',p.felt??'None yet'],['Tsunami flag',p.tsunami?'Yes':'No'],['PAGER alert',p.alert||'None'],['Review status',p.status]]}})},
+
+{id:'volcanoes',cat:'Earth',icon:'▲',name:'Volcanoes',agency:'USGS Volcano Hazards',color:'#ff7b54',every:900,
+ desc:'All U.S. volcanoes as cones. Any volcano at an elevated alert level glows in its aviation color code.',
+ look:'Glowing cones',viz:{shape:SHAPE.volcano,size:[13,34]},
+ url:()=>'https://volcanoes.usgs.gov/hans-public/api/volcano/getUSVolcanoes',
+ metric:{label:'Threat level',stops:[0,1,2,3,4,5],fmt:v=>['All','Very low+','Low+','Moderate+','High+','Very high'][v]},
+ legend:[['#8fd18a','Normal'],['#ffe24d','Advisory'],['#ff9a3c','Watch'],['#ff3b5c','Warning']],
+ fmt:it=>it.cat,
+ async load(L){const[all,el]=await Promise.all([J(L.url()),J('https://volcanoes.usgs.gov/hans-public/api/volcano/getElevatedVolcanoes').catch(()=>[])]);
+  const E=new Map(el.map(e=>[e.vnum,e])),rank={'Very Low Threat':1,'Low Threat':2,'Moderate Threat':3,'High Threat':4,'Very High Threat':5},col={YELLOW:'#ffe24d',ORANGE:'#ff9a3c',RED:'#ff3b5c'};
+  return all.filter(v=>v.latitude!=null).map(v=>{const e=E.get(v.vnum),m=rank[v.nvews_threat]||0;return{id:v.vnum,lat:v.latitude,lon:v.longitude,m,sz:e?1:m/7,c:e?(col[e.color_code]||'#ffe24d'):'#8fd18a',cat:e?`${e.alert_level} / ${e.color_code}`:'Normal',t:v.volcano_name,d:`${v.region||''} · ${v.nvews_threat||'Threat not ranked'}`,url:v.volcano_url,ts:e?e.sent_unixtime*1e3:0,
+   rows:[['Alert',e?`${e.alert_level} (${e.color_code})`:'Normal / not elevated'],['Threat rank',v.nvews_threat||'Not ranked'],['Observatory',v.obs_fullname],['Elevation',nf(v.elevation_meters)+' m'],['Region',v.region]],raw:{img:v.volcano_image_url,notice:e?.notice_url}}})},
+ more:async it=>`${it.raw.notice&&safeUrl(it.raw.notice)?`<a href="${esc(it.raw.notice)}" target="_blank" rel="noopener">Read the current observatory notice ↗</a>`:''}${safeUrl(it.raw.img)?`<img src="${esc(it.raw.img)}" alt="" loading="lazy" onerror="this.remove()">`:''}`},
+
+{id:'eonet',cat:'Earth',icon:'◆',name:'Natural events worldwide',agency:'NASA EONET',color:'#ffb4a2',every:1800,
+ desc:'NASA\'s curated tracker of open natural events across the planet: fires, storms, sea ice, volcanoes, and more.',
+ look:'Diamond beacons',viz:{shape:SHAPE.diamond,size:[13,26]},
+ url:()=>'https://eonet.gsfc.nasa.gov/api/v3/events?status=open&limit=600',
+ fmt:it=>it.cat,
+ parse:j=>j.events.map(e=>{const g=e.geometry[e.geometry.length-1];if(!g)return null;const c=g.type==='Point'?g.coordinates:g.coordinates?.[0]?.[0];if(!c)return null;const cat=e.categories[0]?.title||'Event',ts=Date.parse(g.date);
+   return{id:e.id,lat:c[1],lon:c[0],m:g.magnitudeValue||0,sz:.4,cat,c:{Wildfires:'#ff8a5c','Severe Storms':'#ff7ad9',Volcanoes:'#ff5252','Sea and Lake Ice':'#9be7ff'}[cat]||'#ffb4a2',t:e.title,d:`${cat} · ${ago(ts)}`,ts,url:e.sources?.[0]?.url||e.link,
+   rows:[['Category',cat],['Latest report',dt(ts)],['Magnitude',g.magnitudeValue?`${nf(g.magnitudeValue,1)} ${g.magnitudeUnit}`:'n/a'],['Sources',e.sources.map(s=>s.id).join(', ')]]}}).filter(Boolean)},
+
+{id:'fires',cat:'Fire',icon:'🔥',name:'Wildfire incidents',agency:'NIFC / WFIGS',color:'#ff5a2a',every:600,replay:true,
+ desc:'Active wildland fire incidents from the interagency fire system. Flames flicker and scale with acres burned.',
+ look:'Flickering flames',viz:{shape:SHAPE.flame,size:[13,60]},
+ url:()=>arc('https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Incident_Locations_Current/FeatureServer/0/query?where=1%3D1&outFields=IncidentName,IncidentSize,PercentContained,POOState,POOCounty,FireDiscoveryDateTime,IncidentTypeCategory,FireCause,TotalIncidentPersonnel&resultRecordCount=2000'),
+ metric:{label:'Minimum size',stops:[0,10,100,1000,10000,100000],fmt:v=>v?nf(v)+'+ acres':'All'},
+ legend:[['#ff5a2a','Wildfire'],['#ffb347','Prescribed burn'],['#ff2e63','Complex']],
+ fmt:it=>it.m?nf(it.m)+' ac':'new',
+ parse:j=>j.features.filter(f=>f.geometry).map((f,i)=>{const p=f.properties,[lon,lat]=f.geometry.coordinates,ac=p.IncidentSize||0,k=p.IncidentTypeCategory,cat={WF:'Wildfire',RX:'Prescribed burn',CX:'Complex'}[k]||k||'Incident';
+   return{id:p.IncidentName+i,lat,lon,m:ac,sz:clamp(Math.log10(ac+1)/5.5,0,1),c:{WF:'#ff5a2a',RX:'#ffb347',CX:'#ff2e63'}[k]||'#ff5a2a',cat,t:(p.IncidentName||'Unnamed').trim(),d:`${cat} · ${(p.POOState||'').replace('US-','')} · ${ac?nf(ac)+' acres':'size not reported'}`,ts:p.FireDiscoveryDateTime,
+   rows:[['Type',cat],['Size',ac?nf(ac)+' acres':'Not reported'],['Contained',p.PercentContained!=null?p.PercentContained+'%':'Not reported'],['Cause',p.FireCause||'n/a'],['Personnel',p.TotalIncidentPersonnel??'n/a'],['County',p.POOCounty||'n/a'],['Discovered',dt(p.FireDiscoveryDateTime)]],raw:{pc:p.PercentContained}}}),
+ more:async it=>it.raw.pc!=null?`<h4 class="cap">Containment</h4><div class="bar"><i style="width:${clamp(it.raw.pc,0,100)}%;background:#7bd88f"></i></div>${esc(it.raw.pc)}% contained`:''},
+
+{id:'alerts',cat:'Weather',icon:'⚠',name:'Watches, warnings, and advisories',agency:'NOAA / NWS',color:'#ff3b5c',every:180,
+ desc:'Every active National Weather Service hazard polygon, drawn as a marching outline. Click one to read the bulletin.',
+ look:'Marching outlines',viz:{shape:SHAPE.disc,size:[7,13],dash:150,speed:.05},
+ url:()=>arc('https://mapservices.weather.noaa.gov/eventdriven/rest/services/WWA/watch_warn_adv/MapServer/1/query?where=1%3D1&outFields=prod_type,sig,wfo,issuance,expiration,url&geometryPrecision=2&maxAllowableOffset=0.05'),
+ metric:{label:'Urgency',stops:[0,2,3,4],fmt:v=>({0:'Everything',2:'Advisories and up',3:'Watches and up',4:'Warnings only'}[v])},
+ legend:[['#ff3b5c','Warning'],['#ffb020','Watch'],['#ffe27a','Advisory'],['#8fd3ff','Statement']],
+ fmt:it=>({W:'Warning',A:'Watch',Y:'Advisory',S:'Statement'}[it.raw.sig]||''),sort:'m',
+ parse:j=>j.features.map((f,i)=>{const p=f.properties,P=polys(f.geometry);if(!P.length)return null;const big=P.reduce((a,b)=>b.outer.length>a.outer.length?b:a),[lat,lon]=centroid(big.outer),c={W:'#ff3b5c',A:'#ffb020',Y:'#ffe27a',S:'#8fd3ff'}[p.sig]||'#ffe27a',exp=Date.parse(p.expiration);
+   return{id:p.url||i,lat,lon,m:{S:1,Y:2,A:3,W:4}[p.sig]||2,sz:p.sig==='W'?1:.3,c,cat:p.prod_type,t:p.prod_type,d:`NWS ${(p.wfo||'').replace(/^K/,'')} · expires ${ago(exp)}`,ts:Date.parse(p.issuance),
+   paths:P.slice(0,12).map(q=>({c:thin(q.outer),color:c})),rows:[['Issued',dt(Date.parse(p.issuance))],['Expires',dt(exp)],['Forecast office',p.wfo]],raw:{sig:p.sig,api:p.url}}}).filter(Boolean),
+ more:async it=>{if(!safeUrl(it.raw.api))return'';const a=(await J(it.raw.api)).properties;return`<h4 class="cap">Bulletin</h4><b>${esc(a.headline||a.event)}</b><br><small>${esc(a.areaDesc||'')}</small><pre>${esc(a.description||'')}${a.instruction?'\n\n'+esc(a.instruction):''}</pre>`}},
+
+{id:'spc',cat:'Weather',icon:'⛈',name:'Severe storm outlook',agency:'NOAA Storm Prediction Center',color:'#ffe066',every:1800,
+ desc:'The official convective outlook, painted as translucent risk zones from general thunderstorms up to high risk.',
+ look:'Painted risk zones',viz:{shape:-1,fill:true,dash:0},
+ variants:{day1:'Today (Day 1)',day2:'Tomorrow (Day 2)',day3:'Day 3'},variant:'day1',
+ url:L=>`https://www.spc.noaa.gov/products/outlook/${L.variant}otlk_cat.nolyr.geojson`,
+ legend:[['#C1E9C1','Thunderstorms'],['#66A366','Marginal'],['#FFE066','Slight'],['#FFA366','Enhanced'],['#E06666','Moderate'],['#EE99EE','High']],
+ fmt:it=>it.raw.label,sort:'m',
+ parse:j=>j.features.map((f,i)=>{const p=f.properties,P=polys(f.geometry);if(!P.length)return null;const big=P.reduce((a,b)=>b.outer.length>a.outer.length?b:a),[lat,lon]=centroid(big.outer),c=/^#[0-9a-f]{6}$/i.test(p.fill)?p.fill:'#ffe066';
+   return{id:p.LABEL+i,lat,lon,m:p.DN||0,sz:.5,c,cat:p.LABEL2,t:p.LABEL2||p.LABEL,d:`Valid until ${dt(Date.parse(p.EXPIRE_ISO))}`,ts:Date.parse(p.ISSUE_ISO),fill:P,paths:P.map(q=>({c:q.outer,color:/^#[0-9a-f]{6}$/i.test(p.stroke)?p.stroke:c})),
+   rows:[['Risk category',p.LABEL2],['Valid from',dt(Date.parse(p.VALID_ISO))],['Valid until',dt(Date.parse(p.EXPIRE_ISO))],['Issued',dt(Date.parse(p.ISSUE_ISO))],['Forecaster',p.FORECASTER]],raw:{label:p.LABEL}}}).filter(Boolean)},
+
+{id:'cyclones',cat:'Weather',icon:'🌀',name:'Tropical cyclones',agency:'NOAA NHC / JTWC',color:'#ff7ad9',every:900,
+ desc:'Active hurricanes and tropical storms worldwide as spinning spirals, with their forecast tracks marching ahead of them. Served from the Esri Living Atlas mirror of NHC and JTWC advisories.',
+ look:'Spinning spirals and tracks',viz:{shape:SHAPE.spiral,size:[16,64],dash:90,speed:.25},
+ url:()=>arc('https://services9.arcgis.com/RHVPKKiFTONKtxq3/arcgis/rest/services/Active_Hurricanes_v1/FeatureServer/0/query?where=1%3D1&outFields=*'),
+ metric:{label:'Minimum wind',stops:[0,34,64,96,137],fmt:v=>v?v+'+ kt':'All'},
+ fmt:it=>nf(it.m)+' kt',
+ parse:j=>{const G={};for(const f of j.features){if(!f.geometry)continue;const p=f.properties,k=p.STORMNAME+p.BASIN+p.STORMNUM;(G[k]=G[k]||[]).push(f)}
+  return Object.values(G).flatMap(fs=>{fs.sort((a,b)=>a.properties.TAU-b.properties.TAU);const track=fs.map(f=>f.geometry.coordinates),tl=fs.map(f=>[`+${f.properties.TAU} h`,`${f.properties.MAXWIND} kt · ${f.properties.TCDVLP||''}`]);
+   return fs.map((f,i)=>{const p=f.properties,[lon,lat]=f.geometry.coordinates,w=p.MAXWIND||0;return{id:p.STORMNAME+p.TAU,lat,lon,m:w,sz:(i?0.12:.35)+clamp(w/150,0,1)*(i?.25:.65),c:ramp(w,[[0,'#8fd3ff'],[34,'#ffe27a'],[64,'#ff9a3c'],[96,'#ff4d6d'],[137,'#d150ff']]),cat:p.TCDVLP,
+    t:`${p.STORMNAME} ${i?`(+${p.TAU} h forecast)`:''}`,d:`${p.TCDVLP||'Tropical system'} · ${w} kt winds`,ts:p.ADVDATE,paths:i?null:[{c:track,color:'#ff7ad9'}],
+    rows:[['Stage',p.TCDVLP],['Max sustained wind',w+' kt'],['Gusts',p.GUST?p.GUST+' kt':'n/a'],['Pressure',p.MSLP?p.MSLP+' mb':'n/a'],['Position valid',p.FLDATELBL],['Basin',p.BASIN],['Advisory',dt(p.ADVDATE)]],raw:{tl}}})})},
+ more:async it=>`<h4 class="cap">Forecast track</h4><table class="kv">${it.raw.tl.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>`},
+
+{id:'aurora',cat:'Sky',icon:'✺',name:'Aurora forecast',agency:'NOAA Space Weather',color:'#5dffa8',every:300,
+ desc:'The OVATION model\'s 30-minute aurora forecast, raised off the planet as shimmering curtains of light at both poles.',
+ look:'Shimmering curtains',viz:{shape:-1,spike:'curtain',additive:true},
+ url:()=>'https://services.swpc.noaa.gov/json/ovation_aurora_latest.json',
+ metric:{label:'Minimum chance of aurora',stops:[4,10,25,50,75],fmt:v=>v+'%+'},
+ legend:[['#5dffa8','Low'],['#f5ff7a','Likely'],['#ff7ad9','Intense']],
+ fmt:it=>it.m+'%',
+ parse:j=>{const ts=Date.parse(j['Forecast Time']);return j.coordinates.filter(c=>c[2]>=4).map(([lo,la,v])=>({id:lo+'_'+la,lat:la,lon:lo>180?lo-360:lo,m:v,sz:v/100,alt:.012+v/100*.1,c:ramp(v,[[0,'#5dffa8'],[30,'#f5ff7a'],[60,'#ff7ad9']]),t:`${v}% chance of visible aurora`,d:`${Math.abs(la)}°${la<0?'S':'N'}, ${Math.abs(lo>180?lo-360:lo)}°${lo>180?'W':'E'}`,ts,rows:[['Probability',v+'%'],['Forecast for',dt(ts)],['Model','OVATION Prime']]}))}},
+
+{id:'iss',cat:'Sky',icon:'✦',name:'International Space Station',agency:'NASA ISS · via wheretheiss.at',color:'#ffffff',every:4,
+ desc:'The station\'s live position, updated every few seconds at its true altitude, with the next 50 minutes of its orbit drawn ahead. Position feed is the community wheretheiss.at service, not a .gov endpoint.',
+ look:'Live orbit tracker',viz:{shape:SHAPE.star,size:[44,44],spike:'tether',dash:60,speed:.5},
+ fmt:it=>nf(it.raw.v)+' km/h',
+ async load(L){const s=await J('https://api.wheretheiss.at/v1/satellites/25544');L.trail=(L.trail||[]).concat([[s.longitude,s.latitude]]).slice(-500);
+  if(!L.ahead||Date.now()-L.aheadAt>120e3){L.aheadAt=Date.now();const t0=Math.floor(Date.now()/1e3);J('https://api.wheretheiss.at/v1/satellites/25544/positions?timestamps='+Array.from({length:10},(_,i)=>t0+(i+1)*300).join(',')).then(a=>{L.ahead=a.map(p=>[p.longitude,p.latitude])}).catch(()=>{})}
+  const r=1+s.altitude/6371;
+  return[{id:'iss',lat:s.latitude,lon:s.longitude,alt:s.altitude/6371,m:s.velocity,sz:1,c:'#ffffff',t:'International Space Station',d:`${s.visibility==='daylight'?'In sunlight':'In Earth\'s shadow'} · ${nf(s.altitude)} km up`,ts:s.timestamp*1e3,url:'https://spotthestation.nasa.gov/',
+   paths:[{c:L.trail,color:'#ffd9a0',r,solid:1},...(L.ahead?[{c:[[s.longitude,s.latitude],...L.ahead],color:'#ffffff',r}]:[])],
+   rows:[['Latitude',s.latitude.toFixed(3)+'°'],['Longitude',s.longitude.toFixed(3)+'°'],['Altitude',nf(s.altitude,1)+' km'],['Speed',nf(s.velocity)+' km/h'],['Lighting',s.visibility],['Updated',new Date(s.timestamp*1e3).toISOString().slice(11,19)+' UTC']],raw:{v:s.velocity}}]}},
+
+{id:'airnow',cat:'Air',icon:'☁',name:'Air quality monitors',agency:'EPA AirNow',color:'#63e06b',every:900,
+ desc:'The latest hourly reading from each U.S. air monitor, blended into a soft haze in official AQI colors.',
+ look:'Blended haze',viz:{shape:SHAPE.haze,size:[26,58]},
+ url:()=>arc('https://services.arcgis.com/cJ9YHowT8TU7DUyn/arcgis/rest/services/Air_Now_Monitor_Data_Public/FeatureServer/0/query?where=CountryCode%3D%27US%27%20AND%20OZONEPM_AQI_SORT%3E0&outFields=AQSID,SiteName,StateName,PM_AQI,PM25,PM25_AQI,PM10_AQI,OZONE_AQI,OZONEPM_AQI,ValidTime&orderByFields=ValidTime%20DESC&resultRecordCount=4000'),
+ metric:{label:'Minimum AQI',stops:[0,51,101,151,201],fmt:v=>v?`${v}+ (${aqiName(v)})`:'All'},
+ legend:[['#63e06b','Good'],['#ffe24d','Moderate'],['#ff9a3c','Sensitive groups'],['#ff4d4d','Unhealthy'],['#b06cff','Very unhealthy']],
+ fmt:it=>'AQI '+it.m,
+ parse:j=>{const seen=new Set;return j.features.filter(f=>f.geometry&&!seen.has(f.properties.AQSID)&&seen.add(f.properties.AQSID)).map(f=>{const p=f.properties,[lon,lat]=f.geometry.coordinates,a=p.OZONEPM_AQI||0;
+  return{id:p.AQSID,lat,lon,m:a,sz:clamp(a/200,0,1),c:aqiCol(a),cat:aqiName(a),t:`${p.SiteName||'Monitor'}${p.StateName?', '+p.StateName:''}`,d:`AQI ${a} · ${aqiName(a)}`,ts:p.ValidTime,url:'https://www.airnow.gov/',
+  rows:[['Overall AQI',`${a} (${aqiName(a)})`],['PM2.5 concentration',p.PM25!=null?p.PM25+' µg/m³':'n/a'],['Reading time',dt(p.ValidTime)],['Site ID',p.AQSID]],raw:{b:[['PM2.5',p.PM25_AQI],['PM10',p.PM10_AQI],['Ozone',p.OZONE_AQI]]}}})},
+ more:async it=>`<h4 class="cap">By pollutant</h4>${it.raw.b.filter(b=>b[1]!=null&&b[1]>=0).map(([k,v])=>`${esc(k)}: AQI ${esc(v)}<div class="bar"><i style="width:${clamp(v/3,2,100)}%;background:${aqiCol(v)}"></i></div>`).join('')||'No pollutant breakdown reported.'}`},
+
+{id:'streams',cat:'Water',icon:'💧',name:'Streamflow gauges',agency:'USGS Water Data',color:'#4cc9f0',every:900,
+ desc:'The latest discharge reading at up to 10,000 stream gauges. Each droplet glints, sized and shaded by how much water is moving.',
+ look:'Glinting droplets',viz:{shape:SHAPE.drop,size:[7,30]},
+ url:()=>'https://api.waterdata.usgs.gov/ogcapi/v0/collections/latest-continuous/items?f=json&parameter_code=00060&limit=10000&properties=monitoring_location_id,value,time,unit_of_measure',
+ metric:{label:'Minimum flow',stops:[0,10,100,1000,10000,100000],fmt:v=>v?nf(v)+'+ ft³/s':'All'},
+ legend:[['#bdefff','Trickle'],['#4cc9f0','Steady'],['#4361ee','Big river']],
+ fmt:it=>nf(it.m)+' cfs',
+ parse:j=>{const cut=Date.now()-4*864e5;return j.features.filter(f=>f.geometry&&Date.parse(f.properties.time)>cut&&+f.properties.value>=0).map(f=>{const p=f.properties,[lon,lat]=f.geometry.coordinates,v=+p.value,ts=Date.parse(p.time);
+  return{id:p.monitoring_location_id,lat,lon,m:v,sz:clamp(Math.log10(v+1)/5.5,0,1),c:ramp(v,[[0,'#bdefff'],[100,'#4cc9f0'],[5000,'#4361ee']]),t:p.monitoring_location_id,d:`${nf(v)} ft³/s · ${ago(ts)}`,ts,url:`https://waterdata.usgs.gov/monitoring-location/${encodeURIComponent(p.monitoring_location_id)}/`,
+  rows:[['Discharge',nf(v,1)+' ft³/s'],['Measured',dt(ts)],['Site',p.monitoring_location_id]]}})},
+ more:async it=>{const p=(await J(`https://api.waterdata.usgs.gov/ogcapi/v0/collections/monitoring-locations/items/${encodeURIComponent(it.id)}?f=json`)).properties;it.t=p.monitoring_location_name||it.t;const h=$('#dbody h3');if(h)h.textContent=it.t;
+  return`<h4 class="cap">Gauge</h4><table class="kv"><tr><td>Name</td><td>${esc(p.monitoring_location_name)}</td></tr><tr><td>Location</td><td>${esc(p.county_name||'')}, ${esc(p.state_name||'')}</td></tr><tr><td>Type</td><td>${esc(p.site_type||'')}</td></tr><tr><td>Drainage area</td><td>${p.drainage_area?nf(p.drainage_area)+' sq mi':'n/a'}</td></tr></table>`}},
+
+{id:'floods',cat:'Water',icon:'▮',name:'Rivers in flood',agency:'NOAA National Water Prediction Service',color:'#7b6cff',every:600,
+ desc:'River gauges at or above action stage, standing up from the map as beacons. Taller and more violet means deeper into flood.',
+ look:'Rising beacons',viz:{shape:SHAPE.disc,size:[10,20],spike:'beacon'},
+ url:()=>arc('https://mapservices.weather.noaa.gov/eventdriven/rest/services/water/riv_gauges/MapServer/0/query?where=status%20IN%20(%27action%27,%27minor%27,%27moderate%27,%27major%27)&outFields=gaugelid,status,location,waterbody,state,obstime,observed,units,action,flood,moderate,major,url,wfo'),
+ metric:{label:'Minimum stage',stops:[1,2,3,4],fmt:v=>['','Near flood (action)','Minor flood+','Moderate flood+','Major flood'][v]},
+ legend:[['#ffe27a','Action'],['#ffa23a','Minor'],['#ff4d4d','Moderate'],['#d150ff','Major']],
+ fmt:it=>it.cat,sort:'m',
+ parse:j=>j.features.filter(f=>f.geometry).map(f=>{const p=f.properties,[lon,lat]=f.geometry.coordinates,r={action:1,minor:2,moderate:3,major:4}[p.status]||1;
+  return{id:p.gaugelid,lat,lon,m:r,sz:r/4,alt:.012+r*.02,c:['','#ffe27a','#ffa23a','#ff4d4d','#d150ff'][r],cat:['','Action','Minor','Moderate','Major'][r],t:`${p.waterbody||'River'} at ${p.location||p.gaugelid}`,d:`${p.state||''} · ${p.observed} ${p.units} · ${p.status} stage`,ts:Date.parse((p.obstime||'').replace(' ','T')+'Z'),url:p.url,
+  rows:[['Status',p.status],['Observed',`${p.observed} ${p.units}`],['Observed at',(p.obstime||'')+' UTC'],['Forecast office',(p.wfo||'').toUpperCase()]],raw:{o:+p.observed,st:[['Action',+p.action],['Flood',+p.flood],['Moderate',+p.moderate],['Major',+p.major]],u:p.units}}}),
+ more:async it=>{const st=it.raw.st.filter(s=>s[1]>0),mx=Math.max(it.raw.o,...st.map(s=>s[1]))*1.08||1;return`<h4 class="cap">Water level against flood stages</h4>Now: ${esc(it.raw.o)} ${esc(it.raw.u)}<div class="bar"><i style="width:${clamp(it.raw.o/mx*100,2,100)}%;background:${it.c}"></i></div>${st.map(([k,v])=>`${k}: ${v} ${esc(it.raw.u)}<div class="bar"><i style="width:${clamp(v/mx*100,2,100)}%;background:rgba(255,255,255,.35)"></i></div>`).join('')}`}},
+
+{id:'tides',cat:'Water',icon:'≈',name:'Tide stations',agency:'NOAA CO-OPS',color:'#2ee6c8',every:3600,
+ desc:'NOAA\'s coastal water-level stations, each ring breathing in and out. Click one for the live water level and the last 24 hours as a tide curve.',
+ look:'Breathing rings',viz:{shape:SHAPE.breath,size:[20,24]},
+ url:()=>'https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json?type=waterlevels',
+ fmt:it=>it.raw.state||'',
+ parse:j=>j.stations.map(s=>({id:s.id,lat:s.lat,lon:s.lng,m:0,sz:.5,c:s.greatlakes?'#9be7ff':'#2ee6c8',cat:s.greatlakes?'Great Lakes':'Tidal coast',t:s.name,d:`${s.state||'Offshore'} · station ${s.id}`,url:`https://tidesandcurrents.noaa.gov/stationhome.html?id=${encodeURIComponent(s.id)}`,rows:[['Station',s.id],['State',s.state||'n/a'],['Type',s.greatlakes?'Great Lakes':'Tidal']],raw:{state:s.state,gl:s.greatlakes}})),
+ more:async it=>{const j=await J(`https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?range=24&station=${encodeURIComponent(it.id)}&product=water_level&datum=${it.raw.gl?'IGLD':'MLLW'}&units=english&time_zone=gmt&format=json&application=allglobe`);
+  if(!j.data?.length)return`No recent water-level data from this station${j.error?': '+esc(j.error.message):'.'}`;const v=j.data.map(d=>+d.v).filter(x=>!isNaN(x)),mn=Math.min(...v),mx=Math.max(...v),last=j.data[j.data.length-1];
+  const pts=v.map((y,i)=>`${(i/(v.length-1)*280).toFixed(1)},${(64-(y-mn)/((mx-mn)||1)*58).toFixed(1)}`).join(' ');
+  return`<h4 class="cap">Water level, last 24 hours</h4><b style="font-size:20px">${esc(last.v)} ft</b> above ${it.raw.gl?'IGLD':'MLLW'} at ${esc(last.t.slice(11))} UTC<svg viewBox="0 0 280 70" style="width:100%;margin-top:8px"><polyline points="${pts}" fill="none" stroke="#2ee6c8" stroke-width="2"/></svg><small>Low ${mn.toFixed(2)} ft · High ${mx.toFixed(2)} ft</small>`}},
+
+{id:'fema',cat:'Nation',icon:'▣',name:'Disaster declarations',agency:'FEMA OpenFEMA',color:'#ff9f6b',every:3600,replay:true,
+ desc:'The most recent federal disaster declarations, stamped around each state. Bigger stamps cover more counties.',
+ look:'Declaration stamps',viz:{shape:SHAPE.stamp,size:[14,40]},
+ url:()=>'https://www.fema.gov/api/open/v2/DisasterDeclarationsSummaries?$orderby=declarationDate%20desc&$top=1000&$select=state,declarationDate,incidentType,declarationTitle,designatedArea,disasterNumber,declarationType',
+ fmt:it=>it.m+' areas',sort:'ts',
+ parse:j=>{const G=new Map;for(const r of j.DisasterDeclarationsSummaries){let g=G.get(r.disasterNumber);if(!g)G.set(r.disasterNumber,g={...r,areas:[]});g.areas.push(r.designatedArea)}
+  const n={};return[...G.values()].filter(g=>ST[g.state]).map(g=>{const k=n[g.state]=(n[g.state]||0)+1,a=k*2.4,rr=k>1?.55*Math.sqrt(k):0,[la,lo]=ST[g.state],ts=Date.parse(g.declarationDate),ty={DR:'Major disaster',EM:'Emergency',FM:'Fire management'}[g.declarationType]||g.declarationType;
+   return{id:g.disasterNumber,lat:la+rr*Math.sin(a),lon:lo+rr*Math.cos(a)*1.25,m:g.areas.length,sz:clamp(g.areas.length/60,0,1),c:ramp(0,[[0,{Fire:'#ff6b35',Flood:'#4cc9f0',Hurricane:'#ff7ad9','Severe Storm':'#ffe24d',Tornado:'#b06cff','Winter Storm':'#dff6ff'}[g.incidentType]||'#ff9f6b']]),cat:g.incidentType,
+   t:`${g.state}: ${g.declarationTitle}`,d:`${ty} · ${g.incidentType} · ${new Date(ts).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}`,ts,url:`https://www.fema.gov/disaster/${encodeURIComponent(g.disasterNumber)}`,
+   rows:[['Declaration',`${g.declarationType}-${g.disasterNumber}`],['Type',ty],['Incident',g.incidentType],['Declared',dt(ts)],['Designated areas',g.areas.length]],raw:{areas:g.areas}}})},
+ more:async it=>`<h4 class="cap">Designated areas</h4>${esc(it.raw.areas.slice(0,80).join(', '))}${it.raw.areas.length>80?' …':''}`},
+
+{id:'spending',cat:'Nation',icon:'▥',name:'Federal award spending',agency:'USAspending.gov',color:'#ffd166',every:86400,
+ desc:'Federal contracts, grants, and loans flowing to each state over the trailing 12 months, built as golden towers.',
+ look:'3D towers',viz:{shape:-1,towers:true},
+ url:()=>'https://api.usaspending.gov/api/v2/recipient/state/',
+ fmt:it=>'$'+nf(it.m/1e9,1)+'B',
+ parse:j=>{const a=j.filter(s=>ST[s.code]&&s.amount>0).sort((x,y)=>y.amount-x.amount),mx=a[0]?.amount||1;return a.map((s,i)=>{const[lat,lon]=ST[s.code],h=.012+.15*Math.sqrt(s.amount/mx);
+  return{id:s.code,lat,lon,m:s.amount,sz:s.amount/mx,alt:h,c:ramp(s.amount/mx,[[0,'#ffe9a8'],[.25,'#ffd166'],[.6,'#ff9a3c']]),t:s.name,d:`$${nf(s.amount/1e9,1)} billion · rank ${i+1} of ${a.length}`,url:`https://www.usaspending.gov/state/${encodeURIComponent(s.name.toLowerCase().replace(/ /g,'-'))}/latest`,
+  rows:[['Awarded, trailing 12 months','$'+nf(s.amount)],['Number of awards',nf(s.count)],['National rank',`${i+1} of ${a.length}`],['Jurisdiction',s.type]],raw:{f:s.amount/mx}}})},
+ more:async it=>`<h4 class="cap">Compared with the top state</h4><div class="bar"><i style="width:${clamp(it.raw.f*100,1,100)}%;background:#ffd166"></i></div>${(it.raw.f*100).toFixed(1)}% of the largest recipient`},
+
+{id:'parks',cat:'Places',icon:'🌲',name:'National parks',agency:'National Park Service',color:'#7bd88f',every:86400,
+ desc:'Every unit of the National Park System, planted as a pine. Click one for the live National Weather Service forecast at the park.',
+ look:'Pine trees',viz:{shape:SHAPE.pine,size:[17,20]},
+ url:()=>'https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer/2/query?where=1%3D1&outFields=UNIT_NAME,UNIT_TYPE,STATE,UNIT_CODE&returnGeometry=false&returnCentroid=true&outSR=4326&f=json',
+ fmt:it=>it.raw.st||'',
+ parse:j=>j.features.filter(f=>f.centroid).map(f=>{const a=f.attributes;return{id:a.UNIT_CODE,lat:f.centroid.y,lon:f.centroid.x,m:0,sz:a.UNIT_TYPE==='National Park'?1:.3,c:a.UNIT_TYPE==='National Park'?'#7bd88f':'#b9e6a0',cat:a.UNIT_TYPE,t:a.UNIT_NAME,d:`${a.UNIT_TYPE||'Park unit'} · ${a.STATE||''}`,url:`https://www.nps.gov/${encodeURIComponent((a.UNIT_CODE||'').toLowerCase())}/`,rows:[['Designation',a.UNIT_TYPE],['State',a.STATE],['Unit code',a.UNIT_CODE]],raw:{st:a.STATE}}}),
+ more:it=>forecastHTML(it.lat,it.lon)},
+
+{id:'airports',cat:'Places',icon:'✈',name:'Commercial airports',agency:'FAA / DOT BTS',color:'#9fd3ff',every:86400,
+ desc:'The 520 FAA-certificated commercial airports. Click one to pull its live weather observation straight from the field.',
+ look:'Aircraft icons',viz:{shape:SHAPE.plane,size:[17,19]},
+ url:()=>arc('https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_Aviation_Facilities/FeatureServer/0/query?where=FAR_139_TYPE_CODE%20%3C%3E%20%27%27&outFields=ARPT_ID,ARPT_NAME,CITY,STATE_CODE,ELEV,ICAO_ID,FAR_139_TYPE_CODE&resultRecordCount=2000'),
+ fmt:it=>it.id,
+ parse:j=>j.features.filter(f=>f.geometry).map(f=>{const p=f.properties,[lon,lat]=f.geometry.coordinates;return{id:p.ARPT_ID,lat,lon,m:0,sz:.5,c:'#9fd3ff',t:`${p.ARPT_NAME} (${p.ARPT_ID})`,d:`${p.CITY}, ${p.STATE_CODE}`,url:`https://www.airnav.com/airport/${encodeURIComponent(p.ICAO_ID||p.ARPT_ID)}`,rows:[['City',`${p.CITY}, ${p.STATE_CODE}`],['Elevation',nf(p.ELEV)+' ft'],['ICAO',p.ICAO_ID||'n/a'],['Part 139 class',p.FAR_139_TYPE_CODE]],raw:{icao:p.ICAO_ID}}}),
+ more:async it=>{if(!it.raw.icao)return'No ICAO weather station for this field.';const o=(await J(`https://api.weather.gov/stations/${encodeURIComponent(it.raw.icao)}/observations/latest`)).properties,c=o.temperature?.value,w=o.windSpeed?.value;
+  return`<h4 class="cap">Live field weather</h4><b style="font-size:20px">${c!=null?Math.round(c*9/5+32)+'°F':'n/a'}</b> ${esc(o.textDescription||'')}<table class="kv"><tr><td>Wind</td><td>${w!=null?Math.round(w/1.609)+' mph'+(o.windDirection?.value!=null?' from '+o.windDirection.value+'°':''):'Calm or n/a'}</td></tr><tr><td>Visibility</td><td>${o.visibility?.value!=null?nf(o.visibility.value/1609,1)+' mi':'n/a'}</td></tr><tr><td>Observed</td><td>${esc(ago(Date.parse(o.timestamp)))}</td></tr></table>`}},
+
+{id:'amtrak',cat:'Places',icon:'✚',name:'Amtrak stations',agency:'DOT BTS / NTAD',color:'#f4a6ff',every:86400,
+ desc:'Every Amtrak rail station and Thruway bus stop, marked like crossties so the passenger network traces itself across the map.',
+ look:'Crosstie marks',viz:{shape:SHAPE.plus,size:[9,13]},
+ url:()=>arc('https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_Amtrak_Stations/FeatureServer/0/query?where=1%3D1&outFields=Code,StationName,StnType,StaType,City,State,Address1,ZipCode&resultRecordCount=2000'),
+ fmt:it=>it.id,
+ parse:j=>j.features.filter(f=>f.geometry).map(f=>{const p=f.properties,[lon,lat]=f.geometry.coordinates,rail=p.StnType==='TRAIN';return{id:p.Code,lat,lon,m:0,sz:rail?1:0,c:rail?'#f4a6ff':'#b79ac4',cat:rail?'Rail station':'Bus stop',t:p.StationName,d:`${rail?'Rail station':'Thruway bus stop'} · ${p.Code}`,url:`https://www.amtrak.com/stations/${encodeURIComponent((p.Code||'').toLowerCase())}`,rows:[['Code',p.Code],['Service',p.StnType],['Facility',p.StaType],['Address',`${(p.Address1||'').trim()}, ${p.City}, ${p.State} ${p.ZipCode||''}`]]}})},
+
+{id:'radar',cat:'Places',icon:'◔',name:'Weather radar sites',agency:'NOAA / NWS',color:'#b8b8ff',every:3600,
+ desc:'The NEXRAD and terminal Doppler radar network, each site sweeping like a scope.',
+ look:'Radar sweeps',viz:{shape:SHAPE.sweep,size:[22,26]},
+ url:()=>'https://api.weather.gov/radar/stations',
+ fmt:it=>it.id,
+ parse:j=>j.features.filter(f=>f.geometry).map(f=>{const p=f.properties,[lon,lat]=f.geometry.coordinates,ms=p.latency?.levelTwoLastReceivedTime;return{id:p.id,lat,lon,m:0,sz:.5,c:p.stationType==='TDWR'?'#8fd3ff':'#b8b8ff',cat:p.stationType,t:`${p.name} (${p.id})`,d:`${p.stationType} radar`,ts:ms?Date.parse(ms):0,url:`https://radar.weather.gov/station/${encodeURIComponent(p.id)}/standard`,rows:[['Type',p.stationType],['Elevation',p.elevation?.value!=null?nf(p.elevation.value)+' m':'n/a'],['Last data received',ms?ago(Date.parse(ms)):'n/a'],['Mode',p.rda?.properties?.volumeCoveragePattern||'n/a']]}})},
+];
+const SCENES={'Hazards now':['quakes','fires','alerts','cyclones','volcanoes'],'Water':['streams','floods','tides'],'Sky and air':['aurora','iss','airnow','spc'],'Nation':['fema','spending','parks','airports','amtrak']};
+const byId=Object.fromEntries(LAYERS.map(L=>[L.id,L]));
+LAYERS.forEach(L=>Object.assign(L,{on:false,items:[],view:[],state:'idle',min:0,offCats:new Set,group:new THREE.Group}));
+
+/* ───────────────────────── renderer + globe ───────────────────────── */
+const canvas=$('#gl'),renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+const DPR=Math.min(devicePixelRatio||1,2);renderer.setPixelRatio(DPR);
+const scene=new THREE.Scene,camera=new THREE.PerspectiveCamera(40,1,.05,100);
+{const c=document.createElement('canvas');c.width=4;c.height=512;const g=c.getContext('2d'),gr=g.createLinearGradient(0,0,0,512);
+ [[0,'#150c2c'],[.3,'#2a1444'],[.52,'#54234f'],[.68,'#98384f'],[.8,'#d95b3f'],[.9,'#f6934a'],[1,'#ffc873']].forEach(s=>gr.addColorStop(...s));g.fillStyle=gr;g.fillRect(0,0,4,512);scene.background=new THREE.CanvasTexture(c)}
+{const n=1400,p=new Float32Array(n*3);for(let i=0;i<n;i++){const v=new THREE.Vector3().randomDirection().multiplyScalar(40);p.set([v.x,v.y,v.z],i*3)}
+ const g=new THREE.BufferGeometry;g.setAttribute('position',new THREE.BufferAttribute(p,3));scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffe6cc,size:1.5*DPR,sizeAttenuation:false,transparent:true,opacity:.6,depthWrite:false})))}
+const TL=new THREE.TextureLoader;TL.setCrossOrigin('anonymous');
+const tex=u=>{const t=TL.load(u,()=>{loaded++;if(loaded>=2)$('#boot').classList.add('gone')});t.anisotropy=8;return t};let loaded=0;
+const IMG='https://unpkg.com/three-globe@2.31.0/example/img/';
+const U={tDay:{value:tex(IMG+'earth-blue-marble.jpg')},tNight:{value:tex(IMG+'earth-night.jpg')},tSpec:{value:tex(IMG+'earth-water.png')},tTopo:{value:tex(IMG+'earth-topology.png')},tLive:{value:null},uLive:{value:0},uSun:{value:new THREE.Vector3(1,0,0)}};
+setTimeout(()=>$('#boot').classList.add('gone'),6000);
+const globe=new THREE.Mesh(new THREE.SphereGeometry(1,160,96),new THREE.ShaderMaterial({uniforms:U,
+ vertexShader:`varying vec2 vUv;varying vec3 vN;varying vec3 vP;void main(){vUv=uv;vN=normalize(position);vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform sampler2D tDay,tNight,tSpec,tTopo,tLive;uniform float uLive;uniform vec3 uSun;varying vec2 vUv;varying vec3 vN;varying vec3 vP;
+ void main(){vec3 N=normalize(vN),V=normalize(cameraPosition-vP);float e=1./1800.;
+  float h0=texture2D(tTopo,vUv).r,hx=texture2D(tTopo,vUv+vec2(e,0.)).r-h0,hy=texture2D(tTopo,vUv+vec2(0.,e)).r-h0;
+  vec3 T=normalize(cross(vec3(0.,1.,0.),N)),B=cross(N,T),Nb=normalize(N-(hx*T+hy*B)*5.);
+  float nd=dot(Nb,uSun),day=smoothstep(-.14,.22,dot(N,uSun));
+  vec3 base=texture2D(tDay,vUv).rgb;vec3 lv=texture2D(tLive,vUv).rgb;base=mix(base,lv*1.08,uLive*smoothstep(.03,.1,dot(lv,vec3(.33))));
+  float lum=dot(base,vec3(.3,.59,.11));vec3 g=mix(base,vec3(lum)*vec3(1.3,.95,.72),.2);g=pow(g,vec3(.88))*1.12;
+  float water=texture2D(tSpec,vUv).r;
+  vec3 lit=g*(.3+1.0*max(nd,0.));
+  float band=exp(-pow(dot(N,uSun)/.2,2.));lit+=g*vec3(1.3,.5,.3)*band*.5;
+  vec3 H=normalize(uSun+V);lit+=vec3(1.,.72,.45)*pow(max(dot(Nb,H),0.),70.)*water*.75;
+  vec3 night=texture2D(tNight,vUv).rgb*vec3(1.5,1.05,.6)*1.35+g*vec3(.09,.07,.17);
+  vec3 col=mix(night,lit,day);
+  float fr=pow(1.-max(dot(N,V),0.),3.2);col+=mix(vec3(.4,.22,.55),vec3(1.,.6,.36),day)*fr*.75;
+  gl_FragColor=vec4(col,1.);}`}));
+scene.add(globe);
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(1.2,96,64),new THREE.ShaderMaterial({uniforms:{uSun:U.uSun},side:THREE.BackSide,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+ vertexShader:`varying vec3 vN;varying vec3 vW;void main(){vN=normalize(normalMatrix*normal);vW=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform vec3 uSun;varying vec3 vN;varying vec3 vW;void main(){float c=clamp(-vN.z,0.,1.);float i=pow(smoothstep(0.,.553,c),3.);float d=smoothstep(-.5,.5,dot(vW,uSun));
+  vec3 col=mix(vec3(.45,.2,.6),vec3(1.,.55,.3),d);gl_FragColor=vec4(col,i*.85);}`})));
+LAYERS.forEach(L=>{L.group.visible=false;scene.add(L.group)});
+
+/* shared materials: one glyph shader, one line shader */
+const uTime={value:0},uScale={value:1};
+const POINT_VS=`attribute float aSize;attribute vec3 aColor;attribute float aPhase;uniform float uScale;varying vec3 vC;varying float vPh;varying float vVis;
+void main(){vC=aColor;vPh=aPhase;vVis=smoothstep(0.,.07,dot(position,cameraPosition)-1.);gl_PointSize=aSize*uScale;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
+const POINT_FS=`uniform int uShape;uniform float uTime;varying vec3 vC;varying float vPh;varying float vVis;
+float S(float m){return smoothstep(0.,.1,m);}
+float tier(vec2 p,float y0,float h,float w){float k=(p.y-y0)/h;return S(min(min(k,1.-k)*h,w*(1.-k)-abs(p.x)));}
+void main(){vec2 p=gl_PointCoord*2.-1.;p.y=-p.y;float d=length(p),t=uTime+vPh,a=0.;vec3 col=vC;
+ if(uShape==0){a=S(.5-d)+pow(max(1.-d,0.),2.)*.5*(.7+.3*sin(t*3.));col=mix(vC,vec3(1.),S(.22-d)*.7);}
+ else if(uShape==1){float r1=fract(t*.45),r2=fract(t*.45+.5);a=S(.2-d)+smoothstep(.09,0.,abs(d-r1*.95))*(1.-r1)+smoothstep(.09,0.,abs(d-r2*.95))*(1.-r2);col=mix(vC,vec3(1.),S(.1-d));}
+ else if(uShape==2){float tri=S(min(p.y+.7,(.75-p.y)*.62-abs(p.x)));float lava=exp(-dot(p-vec2(0.,.72),p-vec2(0.,.72))*9.)*(.6+.4*sin(t*4.));a=tri+lava;col=mix(vC*.85,vec3(1.,.95,.7),lava);}
+ else if(uShape==3){vec2 q=p;q.x+=sin(q.y*5.+t*9.)*.1*(q.y+1.)*.5;float w=.62*(1.-smoothstep(-.35,.95,q.y))*(.9+.1*sin(t*13.));float body=q.y>-.35?w-abs(q.x):.62-length(q-vec2(0.,-.35));
+  a=S(body);float core=S(body-.28);col=mix(vC,vec3(1.,.9,.45),core);a+=pow(max(1.-d,0.),2.)*.35;}
+ else if(uShape==4){float m=abs(p.x)+abs(p.y);a=S(.85-m)*(1.-S(.55-m))+S(.22-m);a*=.75+.25*sin(t*2.5);}
+ else if(uShape==5){float an=atan(p.y,p.x);float arms=sin(2.*an+d*8.-t*5.);a=smoothstep(-.1,.7,arms)*smoothstep(1.,.35,d)*S(d-.16)+smoothstep(.07,0.,abs(d-.13));col=mix(vC,vec3(1.),.25);}
+ else if(uShape==6){float w=.5*(1.-smoothstep(-.2,.92,p.y));float body=p.y>-.2?w-abs(p.x):.5-length(p-vec2(0.,-.2));a=S(body)*(.72+.28*sin(t*3.));col=mix(vC,vec3(1.),S(.16-length(p-vec2(-.15,-.25)))*.8);}
+ else if(uShape==7){float R=.52+.3*sin(t*1.3);a=smoothstep(.13,0.,abs(d-R))+S(.14-d);}
+ else if(uShape==8){a=exp(-d*d*3.2)*.5*(1.-d);}
+ else if(uShape==9){a=max(exp(-abs(p.x)*16.)*(1.-abs(p.y)),exp(-abs(p.y)*16.)*(1.-abs(p.x)))+exp(-d*d*22.)*1.2+smoothstep(.06,0.,abs(d-(.35+.25*fract(t*.6))))*.35;a*=step(d,1.);}
+ else if(uShape==10){float m=max(abs(p.x),abs(p.y));a=S(.72-m)*(1.-S(.5-m))+S(.24-m);}
+ else if(uShape==11){a=max(S(min(.2-abs(p.x),.78-abs(p.y))),S(min(.2-abs(p.y),.78-abs(p.x))));}
+ else if(uShape==12){float f=min(.13-abs(p.x),.85-abs(p.y));float wg=min(.15-abs(p.y-.05+abs(p.x)*.45),.85-abs(p.x));float tl=min(.1-abs(p.y+.68+abs(p.x)*.4),.36-abs(p.x));a=S(max(f,max(wg,tl)));}
+ else if(uShape==13){float an=atan(p.y,p.x);float sw=pow(fract((an-t*2.2)/6.2832),5.);a=smoothstep(.08,0.,abs(d-.85))*.8+sw*step(d,.85)*.85+S(.1-d);}
+ else if(uShape==14){a=max(max(tier(p,-.5,.62,.68),tier(p,-.12,.56,.52)),tier(p,.24,.62,.38));a=max(a,S(min(.09-abs(p.x),min(p.y+.9,-.45-p.y))));col=mix(vC*.8,vC*1.15,p.y*.5+.5);}
+ a*=vVis;if(a<.012)discard;gl_FragColor=vec4(col,min(a,1.));}`;
+const pointMat=shape=>new THREE.ShaderMaterial({uniforms:{uShape:{value:shape},uTime,uScale},vertexShader:POINT_VS,fragmentShader:POINT_FS,transparent:true,depthTest:false,depthWrite:false});
+const lineMat=(dash,speed,o={})=>new THREE.ShaderMaterial({uniforms:{uTime,uDash:{value:dash||0},uSpeed:{value:speed||0},uShim:{value:o.shimmer?1:0},uFace:{value:o.face===false?0:1}},transparent:true,depthTest:!!o.depth,depthWrite:false,blending:o.additive?THREE.AdditiveBlending:THREE.NormalBlending,
+ vertexShader:`attribute vec4 aColor;attribute float aDist;uniform float uFace;varying vec4 vC;varying float vD;varying float vVis;void main(){vC=aColor;vD=aDist;vVis=mix(1.,smoothstep(0.,.05,dot(position,cameraPosition)-1.),uFace);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`uniform float uTime,uDash,uSpeed,uShim;varying vec4 vC;varying float vD;varying float vVis;void main(){float a=vC.a*vVis;if(vD<0.){gl_FragColor=vec4(vC.rgb,a);return;}
+  if(uDash>0.)a*=.25+.75*step(.45,fract(vD*uDash-uTime*uSpeed*uDash*.2));if(uShim>0.)a*=.55+.45*sin(uTime*2.4+vD*40.);gl_FragColor=vec4(vC.rgb,a);}`});
+const fillMat=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,side:THREE.DoubleSide,
+ vertexShader:`attribute vec3 aColor;varying vec3 vC;varying float vVis;void main(){vC=aColor;vVis=smoothstep(0.,.05,dot(position,cameraPosition)-1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec3 vC;varying float vVis;void main(){gl_FragColor=vec4(vC,.34*vVis);}`});
+const towerGeo=(()=>{const g=new THREE.CylinderGeometry(1,1,1,6,1);g.translate(0,.5,0);const p=g.attributes.position,c=new Float32Array(p.count*3);for(let i=0;i<p.count;i++){const k=.35+.75*p.getY(i);c.set([k,k,k],i*3)}g.setAttribute('color',new THREE.BufferAttribute(c,3));return g})();
+
+/* arc sampling along the sphere so long edges hug the surface */
+function arcInto(out,a,b,r){const ang=a.angleTo(b),n=Math.max(1,Math.ceil(ang/(1.5*D2R)));for(let i=1;i<=n;i++){const v=a.clone().lerp(b,i/n).normalize().multiplyScalar(r);out.push(v)}}
+function pathVerts(coords,r){const out=[];let prev=null;for(const[lo,la]of coords){const v=ll2v(la,lo);if(!prev)out.push(v.clone().multiplyScalar(r));else arcInto(out,prev,v,r);prev=v}return out}
+function triSub(a,b,c,out,depth){const lim=Math.cos(3*D2R);if(depth<5&&(a.dot(b)<lim||b.dot(c)<lim||c.dot(a)<lim)){const ab=a.clone().add(b).normalize(),bc=b.clone().add(c).normalize(),ca=c.clone().add(a).normalize();
+  triSub(a,ab,ca,out,depth+1);triSub(ab,b,bc,out,depth+1);triSub(ca,bc,c,out,depth+1);triSub(ab,bc,ca,out,depth+1)}else out.push(a,b,c)}
+
+function build(L){
+  const G=L.group;while(G.children.length){const o=G.children.pop();if(o.geometry!==towerGeo)o.geometry?.dispose();if(o.isInstancedMesh)o.dispose()}
+  const V=L.view,z=L.viz,col=new THREE.Color;
+  for(const it of V){it.p=ll2v(it.lat,it.lon,1.004+(it.alt||0))}
+  if(z.shape>=0&&V.length){const n=V.length,pos=new Float32Array(n*3),c=new Float32Array(n*3),s=new Float32Array(n),ph=new Float32Array(n);
+    V.forEach((it,i)=>{pos.set([it.p.x,it.p.y,it.p.z],i*3);col.set(it.c||L.color);c.set([col.r,col.g,col.b],i*3);it.px=lerp(z.size[0],z.size[1],it.sz??.5);s[i]=it.px;ph[i]=(i*2.399)%6.283});
+    const g=new THREE.BufferGeometry;g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('aColor',new THREE.BufferAttribute(c,3));g.setAttribute('aSize',new THREE.BufferAttribute(s,1));g.setAttribute('aPhase',new THREE.BufferAttribute(ph,1));
+    const m=new THREE.Points(g,L.pm||(L.pm=pointMat(z.shape)));m.frustumCulled=false;m.renderOrder=3;G.add(m)}
+  // outlines, tracks, trails
+  const lp=[],lc=[],ld=[];
+  for(const it of V)if(it.paths)for(const P of it.paths){const vs=pathVerts(P.c,P.r||1.002);col.set(P.color||it.c||L.color);let dist=0;
+    for(let i=1;i<vs.length;i++){const a=vs[i-1],b=vs[i],seg=a.distanceTo(b);lp.push(a.x,a.y,a.z,b.x,b.y,b.z);const al=P.solid?clamp(i/vs.length,.08,1)*.8:.95;lc.push(col.r,col.g,col.b,al,col.r,col.g,col.b,al);ld.push(P.solid?-1:dist,P.solid?-1:dist+seg);dist+=seg}}
+  // spikes: aurora curtains, flood beacons, ISS tether
+  if(z.spike)for(const it of V){const a=ll2v(it.lat,it.lon,1.001),b=ll2v(it.lat,it.lon,1.004+(it.alt||0));col.set(it.c||L.color);lp.push(a.x,a.y,a.z,b.x,b.y,b.z);
+    if(z.spike==='curtain'){const k=.25+it.sz*.75;lc.push(col.r,col.g,col.b,k,1,.35,.85,0);ld.push(it.lon*.05,it.lon*.05+.01)}
+    else{lc.push(col.r,col.g,col.b,.15,col.r,col.g,col.b,.95);ld.push(-1,-1)}}
+  if(lp.length){const g=new THREE.BufferGeometry;g.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));g.setAttribute('aColor',new THREE.Float32BufferAttribute(lc,4));g.setAttribute('aDist',new THREE.Float32BufferAttribute(ld,1));
+    const elevated=!!z.spike||L.id==='iss';const m=new THREE.LineSegments(g,L.lm||(L.lm=lineMat(z.spike==='curtain'?0:z.dash,z.speed,{additive:z.additive,shimmer:z.spike==='curtain',depth:elevated,face:!elevated})));m.frustumCulled=false;m.renderOrder=2;G.add(m)}
+  // painted zones
+  if(z.fill){const fp=[],fc=[];for(const it of V)if(it.fill)for(const P of it.fill){try{const lon0=P.outer[0][0],un=r=>{const o=r.map(([lo,la])=>{let d=lo-lon0;if(d>180)d-=360;if(d<-180)d+=360;return new THREE.Vector2(lon0+d,la)});if(o.length>1&&o[0].equals(o[o.length-1]))o.pop();return o};
+      const outer=un(P.outer),holes=P.holes.map(un),all=outer.concat(...holes),tris=THREE.ShapeUtils.triangulateShape(outer,holes),tv=[];col.set(it.c);
+      for(const t of tris)triSub(...t.map(i=>ll2v(all[i].y,all[i].x)),tv,0);for(const v of tv){fp.push(v.x*1.0015,v.y*1.0015,v.z*1.0015);fc.push(col.r,col.g,col.b)}}catch(e){console.warn('fill',e)}}
+    if(fp.length){const g=new THREE.BufferGeometry;g.setAttribute('position',new THREE.Float32BufferAttribute(fp,3));g.setAttribute('aColor',new THREE.Float32BufferAttribute(fc,3));const m=new THREE.Mesh(g,fillMat);m.frustumCulled=false;m.renderOrder=1;G.add(m)}}
+  // towers
+  if(z.towers&&V.length){const m=new THREE.InstancedMesh(towerGeo,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.93}),V.length),M=new THREE.Matrix4,Q=new THREE.Quaternion,up=new THREE.Vector3(0,1,0);
+    V.forEach((it,i)=>{const n=ll2v(it.lat,it.lon);Q.setFromUnitVectors(up,n);M.compose(n.clone().multiplyScalar(.999),Q,new THREE.Vector3(.008,it.alt,.008));m.setMatrixAt(i,M);m.setColorAt(i,col.set(it.c))});m.instanceColor.needsUpdate=true;m.frustumCulled=false;G.add(m)}
+}
+
+/* ───────────────────────── data flow ───────────────────────── */
+function applyFilter(L){
+  const mn=L.metric?L.metric.stops[L.min]:-Infinity,rt=L.replayT;
+  L.view=L.items.filter(it=>(!L.metric||it.m>=mn)&&!(it.cat&&L.offCats.has(it.cat))&&(rt==null||!it.ts||it.ts<=rt));
+  build(L);updateCount();if(FOCUS===L.id)renderFeed();
+}
+async function load(L,quiet){
+  if(L.loading)return;L.loading=true;if(!quiet){L.state='loading';paintRow(L)}
+  try{const items=L.load?await L.load(L):L.parse(await J(L.url(L)));
+    L.items=items.filter(it=>isFinite(it.lat)&&isFinite(it.lon));L.state='ok';L.at=Date.now();L.err=null;
+    applyFilter(L);paintRow(L,true);
+    if(SEL&&SEL.L===L){const it=L.view.find(i=>i.id===SEL.it.id);if(it){SEL.it=it;if(L.id==='iss')renderDetail(true)}}
+  }catch(e){L.state='err';L.err=e.message;console.warn(L.id,e)}
+  L.loading=false;paintRow(L,true);
+}
+function setOn(L,on,noFocus){
+  if(L.on===on)return;L.on=on;L.group.visible=on;
+  clearInterval(L.timer);
+  if(on){load(L);L.timer=setInterval(()=>{if(!document.hidden)load(L,true)},L.every*1e3);if(!noFocus)FOCUS=L.id}
+  else{if(SEL&&SEL.L===L)select(null);if(FOCUS===L.id)FOCUS=LAYERS.find(x=>x.on)?.id||null}
+  paintRow(L);renderTabs();renderFeed();updateCount();saveState();
+}
+const updateCount=()=>{$('#vCount').textContent=nf(LAYERS.reduce((n,L)=>n+(L.on?L.view.length:0),0))};
+
+/* ───────────────────────── UI: field guide ───────────────────────── */
+let CAT='All',FOCUS=null,SEL=null,SORT='m',QUERY='';
+const CATS=['All',...new Set(LAYERS.map(L=>L.cat))];
+function renderGuide(){
+  $('#scenes').innerHTML=Object.keys(SCENES).map(s=>`<button class="chip scene" data-scene="${esc(s)}">${esc(s)}</button>`).join('')+`<button class="chip scene" data-scene="">Clear all</button>`;
+  $('#cats').innerHTML=CATS.map(c=>`<button class="chip${c===CAT?' on':''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
+  $('#layers').innerHTML=LAYERS.map(L=>`<div class="lay" id="L_${L.id}" data-id="${L.id}">
+    <div class="lrow"><span class="glyph" style="color:${L.color}">${L.icon}</span><span class="lname"><b>${esc(L.name)}</b><small></small></span><button class="sw" role="switch" aria-label="Toggle ${esc(L.name)}"></button></div>
+    <div class="lbody"><p>${esc(L.desc)}</p><span class="cap">Drawn as: ${esc(L.look)}</span>
+     ${L.variants?`<label>Time window</label><select data-var>${Object.entries(L.variants).map(([k,v])=>`<option value="${k}"${k===L.variant?' selected':''}>${esc(v)}</option>`).join('')}</select>`:''}
+     ${L.metric?`<label>${esc(L.metric.label)}: <span data-mv>${esc(L.metric.fmt(L.metric.stops[0]))}</span></label><input type="range" min="0" max="${L.metric.stops.length-1}" value="0" step="1" data-min>`:''}
+     <div data-cats></div>
+     ${L.legend?`<div class="leg">${L.legend.map(([c,t])=>`<span><i style="background:${c}"></i>${esc(t)}</span>`).join('')}</div>`:''}
+     ${L.replay?`<button class="mini" data-replay>▶ Replay timeline</button>`:''}<button class="mini" data-refresh>Refresh</button>
+    </div></div>`).join('');
+  LAYERS.forEach(L=>paintRow(L));filterGuide();
+}
+function paintRow(L,cats){
+  const el=$('#L_'+L.id);if(!el)return;el.classList.toggle('on',L.on);el.classList.toggle('busy',L.state==='loading');
+  const s=el.querySelector('.lname small');s.className=L.on&&L.state==='err'?'err':'';
+  s.textContent=!L.on?L.agency:L.state==='loading'?'Loading from '+L.agency+'…':L.state==='err'?`Couldn't load (${L.err}). Tap Refresh to retry.`:`${nf(L.view.length)}${L.view.length!==L.items.length?' of '+nf(L.items.length):''} shown · ${L.agency} · ${L.every<=60?'live':ago(L.at)}`;
+  if(cats&&L.on){const cnt={};L.items.forEach(i=>{if(i.cat)cnt[i.cat]=(cnt[i.cat]||0)+1});const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,12);
+    el.querySelector('[data-cats]').innerHTML=top.length>1?`<label>Show or hide types</label><div class="chips" style="margin:0">${top.map(([c,n])=>`<button class="chip${L.offCats.has(c)?' off':''}" data-c="${esc(c)}">${esc(c)}<em>${n}</em></button>`).join('')}</div>`:''}
+}
+function filterGuide(){const q=QUERY.toLowerCase();LAYERS.forEach(L=>{const hit=(CAT==='All'||L.cat===CAT)&&(!q||`${L.name} ${L.agency} ${L.desc} ${L.cat} ${L.look}`.toLowerCase().includes(q));$('#L_'+L.id).style.display=hit?'':'none'})}
+$('#q').addEventListener('input',e=>{QUERY=e.target.value;filterGuide()});
+$('#cats').addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(!b)return;CAT=b.dataset.cat;[...$('#cats').children].forEach(c=>c.classList.toggle('on',c===b));filterGuide()});
+$('#scenes').addEventListener('click',e=>{const b=e.target.closest('[data-scene]');if(!b)return;const want=SCENES[b.dataset.scene]||[];LAYERS.forEach(L=>setOn(L,want.includes(L.id),true));FOCUS=want[0]||null;renderTabs();renderFeed()});
+$('#layers').addEventListener('click',e=>{const row=e.target.closest('.lay');if(!row)return;const L=byId[row.dataset.id];
+  if(e.target.closest('.sw')){setOn(L,!L.on);if(L.on)row.classList.add('open');return}
+  if(e.target.closest('[data-refresh]')){if(!L.on)setOn(L,true);else load(L);return}
+  if(e.target.closest('[data-replay]')){replay(L,e.target.closest('[data-replay]'));return}
+  const c=e.target.closest('[data-c]');if(c){const k=c.dataset.c;L.offCats.has(k)?L.offCats.delete(k):L.offCats.add(k);c.classList.toggle('off');applyFilter(L);paintRow(L);return}
+  if(e.target.closest('.lrow')){row.classList.toggle('open');if(L.on){FOCUS=L.id;renderTabs();renderFeed()}}});
+$('#layers').addEventListener('input',e=>{const row=e.target.closest('.lay');if(!row)return;const L=byId[row.dataset.id];
+  if(e.target.matches('[data-min]')){L.min=+e.target.value;row.querySelector('[data-mv]').textContent=L.metric.fmt(L.metric.stops[L.min]);applyFilter(L);paintRow(L)}
+  if(e.target.matches('[data-var]')){L.variant=e.target.value;if(L.on)load(L);else setOn(L,true)}});
+function replay(L,btn){
+  if(!L.on)setOn(L,true);cancelAnimationFrame(L.raf);const ts=L.items.map(i=>i.ts).filter(Boolean);if(ts.length<2){toast('Nothing to replay yet. Try again once it loads.');return}
+  const a=Math.min(...ts),b=Math.max(...ts),t0=performance.now(),dur=12000;let last=0;
+  const step=now=>{const k=clamp((now-t0)/dur,0,1);L.replayT=a+(b-a)*k;if(now-last>90||k===1){last=now;applyFilter(L);btn.textContent='■ '+new Date(L.replayT).toLocaleDateString('en-US',{month:'short',day:'numeric',hour:'numeric'})}
+    if(k<1)L.raf=requestAnimationFrame(step);else{L.replayT=null;applyFilter(L);paintRow(L);btn.textContent='▶ Replay timeline'}};
+  L.raf=requestAnimationFrame(step);
+}
+
+/* ───────────────────────── UI: dispatch feed + detail ───────────────────────── */
+function renderTabs(){const on=LAYERS.filter(L=>L.on);if(!on.some(L=>L.id===FOCUS))FOCUS=on[0]?.id||null;
+  $('#ftabs').innerHTML=on.map(L=>`<button class="chip${L.id===FOCUS?' on':''}" data-f="${L.id}">${L.icon} ${esc(L.name.split(' ')[0])}</button>`).join('')}
+$('#ftabs').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;FOCUS=b.dataset.f;renderTabs();renderFeed()});
+let feedItems=[];
+function renderFeed(){
+  const L=byId[FOCUS],box=$('#feed');
+  if(!L){box.innerHTML=`<div class="empty">Nothing switched on yet.<br>Pick a scene on the left, or tap anywhere on the United States for the local forecast.</div>`;$('#fsub').textContent='What the active sources are reporting right now.';return}
+  $('#fsub').textContent=`${L.name} · ${L.agency}`;
+  const q=$('#fq').value.toLowerCase(),key=L.sort&&SORT==='m'?L.sort:SORT;
+  let a=L.view;if(q)a=a.filter(i=>`${i.t} ${i.d} ${i.cat||''}`.toLowerCase().includes(q));
+  feedItems=[...a].sort((x,y)=>key==='ts'?(y.ts||0)-(x.ts||0):(y.m-x.m)||((y.ts||0)-(x.ts||0))).slice(0,150);
+  box.innerHTML=L.state==='loading'&&!L.items.length?`<div class="empty">Radioing ${esc(L.agency)}…</div>`:L.state==='err'&&!L.items.length?`<div class="empty">${esc(L.agency)} didn't answer (${esc(L.err)}).</div>`:
+   feedItems.length?feedItems.map((it,i)=>`<button class="fitem" data-i="${i}"><i style="background:${it.c||L.color}"></i><div><b>${esc(it.t)}</b><small>${esc(it.d||'')}</small></div><span>${esc(L.fmt?L.fmt(it):'')}</span></button>`).join('')+(a.length>150?`<div class="empty">Showing the top 150 of ${nf(a.length)}. Filter to narrow it down.</div>`:''):`<div class="empty">Nothing matches right now. Loosen the filters on the left.</div>`;
+}
+$('#feed').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b)select(byId[FOCUS],feedItems[+b.dataset.i],true)});
+$('#fq').addEventListener('input',renderFeed);
+$('#fsort').addEventListener('click',e=>{SORT=SORT==='m'?'ts':'m';e.target.textContent='Sort: '+(SORT==='m'?'biggest':'newest');renderFeed()});
+$('#dback').addEventListener('click',()=>select(null));
+
+async function forecastHTML(lat,lon){
+  try{const p=(await J(`https://api.weather.gov/points/${lat.toFixed(4)},${lon.toFixed(4)}`)).properties,f=(await J(p.forecast)).properties.periods.slice(0,4),loc=p.relativeLocation?.properties;
+   return`<h4 class="cap">National Weather Service forecast${loc?` · near ${esc(loc.city)}, ${esc(loc.state)}`:''}</h4>${f.map(x=>`<div class="fc"><b>${esc(x.name)}<br>${esc(x.temperature)}°${esc(x.temperatureUnit)}</b><span>${esc(x.shortForecast)}. Wind ${esc(x.windSpeed)} ${esc(x.windDirection)}.</span></div>`).join('')}`}
+  catch(e){return`<h4 class="cap">Forecast</h4>The National Weather Service only forecasts for U.S. land and coastal waters, and this spot isn't covered.`}
+}
+let detTok=0;
+function renderDetail(keepMore){
+  const{L,it}=SEL,old=keepMore?$('#dmore')?.innerHTML:null;
+  $('#dbody').innerHTML=`<span class="tag" style="background:${it.c||L.color}">${esc(L.name)}</span><h3>${esc(it.t)}</h3><div class="sub">${esc(it.d||'')}</div>
+   <table class="kv">${(it.rows||[]).filter(r=>r[1]!=null&&r[1]!=='').map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}<tr><td>Coordinates</td><td>${it.lat.toFixed(3)}°, ${it.lon.toFixed(3)}°</td></tr></table>
+   <div id="dmore">${old||''}</div>
+   ${safeUrl(it.url)?`<a class="mini" href="${esc(it.url)}" target="_blank" rel="noopener">Open official record ↗</a>`:''}${L.more===undefined||L.id!=='parks'?`<button class="mini" id="dfc">Forecast here</button>`:''}<button class="mini" id="dfly">Zoom in</button>`;
+  $('#dfly').onclick=()=>fly(it.lat,it.lon,1.55);
+  const fb=$('#dfc');if(fb)fb.onclick=async()=>{fb.textContent='Asking NWS…';const h=await forecastHTML(it.lat,it.lon);$('#dmore').insertAdjacentHTML('beforeend',`<div class="more">${h}</div>`);fb.remove()};
+  if(L.more&&!keepMore){const tok=++detTok;$('#dmore').innerHTML=`<div class="more">Fetching live detail…</div>`;
+    Promise.resolve(L.more(it)).then(h=>{if(tok===detTok)$('#dmore').innerHTML=h?`<div class="more">${h}</div>`:''}).catch(e=>{if(tok===detTok)$('#dmore').innerHTML=`<div class="more">Live detail isn't available right now (${esc(e.message)}).</div>`})}
+}
+function select(L,it,doFly){
+  detTok++;
+  if(!L||!it){SEL=null;$('#right').classList.remove('det');$('#ret').style.display='none';saveState();return}
+  SEL={L,it};$('#right').classList.remove('shut');if(small())$('#left').classList.add('shut');$('#right').classList.add('det');renderDetail();
+  if(doFly)fly(it.lat,it.lon,Math.min(cam.tDist,2.3));spinPause=1e9;saveState();
+}
+async function fieldReport(lat,lon){
+  detTok++;SEL={L:{name:'Field report',color:'#ffc66b',id:'_pt'},it:{t:'Field report',d:'A point you picked on the globe',lat,lon,c:'#ffc66b',rows:[],p:ll2v(lat,lon,1.004)}};
+  $('#right').classList.remove('shut');if(small())$('#left').classList.add('shut');$('#right').classList.add('det');const tok=detTok;
+  $('#dbody').innerHTML=`<span class="tag" style="background:#ffc66b">Field report</span><h3>${Math.abs(lat).toFixed(2)}°${lat<0?'S':'N'}, ${Math.abs(lon).toFixed(2)}°${lon<0?'W':'E'}</h3><div class="sub">Click any marker for its record, or any spot in the U.S. for the forecast.</div><div class="more" id="dmore">Asking the National Weather Service…</div>`;
+  const h=await forecastHTML(lat,lon);if(tok===detTok&&$('#dmore'))$('#dmore').innerHTML=h;
+}
+let toastT;const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',3200)};
+
+/* ───────────────────────── camera + interaction ───────────────────────── */
+const cam={lat:30,lon:-60,dist:6,tLat:38,tLon:-97,tDist:3.5};let spin=true,spinPause=0,sunLive=false,W=1,H=1;
+function fly(lat,lon,dist){cam.tLat=lat;let d=((lon-cam.tLon)%360+540)%360-180;cam.tLon+=d;if(dist)cam.tDist=dist}
+const small=()=>innerWidth<=720;
+function resize(){W=innerWidth;H=innerHeight;renderer.setSize(W,H,false);camera.aspect=W/H;camera.fov=W/H<1.15?2*Math.atan(Math.tan(20*D2R)*1.15/(W/H))/D2R:40;camera.setViewOffset(W,H,0,H*(small()?.2:.045),W,H);camera.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+const ptrs=new Map;let dragged=0,pinch=0,mouse=null,hover=null;
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);dragged=0;canvas.classList.add('drag');if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1])}});
+canvas.addEventListener('pointermove',e=>{mouse=[e.clientX,e.clientY];const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  if(ptrs.size===2){const[a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)cam.tDist=clamp(1+(cam.tDist-1)*pinch/d,1.18,8);pinch=d;dragged=9;return}
+  dragged+=Math.abs(dx)+Math.abs(dy);const k=2*Math.tan(camera.fov*D2R/2)*(cam.dist-1)/H/D2R;cam.tLon-=dx*k;cam.tLat=clamp(cam.tLat+dy*k,-85,85);spinPause=performance.now()+5000});
+const up=e=>{ptrs.delete(e.pointerId);pinch=0;if(!ptrs.size)canvas.classList.remove('drag')};
+canvas.addEventListener('pointerup',e=>{const was=ptrs.has(e.pointerId);up(e);if(was&&dragged<6)click(e.clientX,e.clientY)});
+canvas.addEventListener('pointercancel',up);canvas.addEventListener('pointerleave',()=>{mouse=null;$('#tip').style.display='none'});
+canvas.addEventListener('wheel',e=>{e.preventDefault();cam.tDist=clamp(1+(cam.tDist-1)*Math.exp(e.deltaY*.0012),1.18,8);spinPause=performance.now()+5000},{passive:false});
+function pick(x,y){
+  camera.updateMatrixWorld();const e=new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).elements,c=camera.position;let best=null,bd=1e9;
+  for(const L of LAYERS){if(!L.on)continue;for(const it of L.view){const p=it.p;if(!p||p.x*c.x+p.y*c.y+p.z*c.z<1)continue;
+    const w=e[3]*p.x+e[7]*p.y+e[11]*p.z+e[15];if(w<=0)continue;const sx=((e[0]*p.x+e[4]*p.y+e[8]*p.z+e[12])/w+1)*.5*W,sy=(1-(e[1]*p.x+e[5]*p.y+e[9]*p.z+e[13])/w)*.5*H;
+    const d=Math.hypot(sx-x,sy-y),r=Math.max(11,(it.px||14)*uScale.value/DPR*.42);if(d<r&&d-r*.5<bd){bd=d-r*.5;best={L,it}}}}
+  return best;
+}
+const ray=new THREE.Raycaster;
+function click(x,y){const h=pick(x,y);if(h){FOCUS=h.L.id;renderTabs();renderFeed();select(h.L,h.it);return}
+  ray.setFromCamera(new THREE.Vector2(x/W*2-1,1-y/H*2),camera);const hit=ray.intersectObject(globe)[0];
+  if(hit){const p=hit.point.normalize();fieldReport(Math.asin(p.y)/D2R,Math.atan2(-p.z,p.x)/D2R);spinPause=1e9}else select(null)}
+function screenOf(p){const v=p.clone().project(camera);return[(v.x+1)*.5*W,(1-v.y)*.5*H]}
+
+$('#dock').addEventListener('click',e=>{const b=e.target.closest('[data-fly]');if(b){const[a,o,d]=b.dataset.fly.split(',').map(Number);fly(a,o,d);spinPause=performance.now()+8000}});
+$('#bSpin').onclick=e=>{spin=!spin;spinPause=0;e.target.classList.toggle('on',spin)};
+$('#bSun').onclick=e=>{sunLive=!sunLive;e.target.textContent=sunLive?'Live sun':'Golden hour';e.target.classList.toggle('on',sunLive);saveState()};
+let baseLive=false;
+$('#bBase').onclick=e=>{baseLive=!baseLive;e.target.textContent=baseLive?'Today from orbit':'Blue Marble';e.target.classList.toggle('on',baseLive);
+  if(baseLive&&!U.tLive.value){const d=new Date(Date.now()-864e5).toISOString().slice(0,10);toast(`Fetching NASA's ${d} satellite mosaic…`);
+    U.tLive.value=TL.load(`https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=VIIRS_NOAA20_CorrectedReflectance_TrueColor&STYLES=&FORMAT=image/jpeg&WIDTH=4096&HEIGHT=2048&CRS=EPSG:4326&BBOX=-90,-180,90,180&TIME=${d}`,()=>toast(`Showing Earth as NOAA-20 saw it on ${d}.`),undefined,()=>{toast("NASA's imagery server didn't answer. Staying on Blue Marble.");baseLive=false;U.tLive.value=null;e.target.textContent='Blue Marble';e.target.classList.remove('on')})}};
+const tog=(a,b)=>{$(a).classList.toggle('shut');if(small())$(b).classList.add('shut')};$('#bLeft').onclick=()=>tog('#left','#right');$('#bRight').onclick=()=>tog('#right','#left');
+addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$('#left').classList.remove('shut');$('#q').focus()}if(e.key==='Escape'){select(null);document.activeElement.blur()}});
+
+/* ───────────────────────── vitals ───────────────────────── */
+async function vitals(){
+  J('https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json').then(a=>{const r=a[a.length-1],k=+(r.Kp??r[1]);$('#vKp').textContent=isNaN(k)?'n/a':k.toFixed(1)+(k>=5?' storm':'')}).catch(()=>$('#vKp').textContent='n/a');
+  J('https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?sort=-record_date&page%5Bsize%5D=1').then(j=>{$('#vDebt').textContent='$'+(+j.data[0].tot_pub_debt_out_amt/1e12).toFixed(2)+'T'}).catch(()=>$('#vDebt').textContent='n/a');
+}
+vitals();setInterval(vitals,600e3);
+setInterval(()=>{$('#vClock').textContent=new Date().toISOString().slice(11,19);LAYERS.forEach(L=>{if(L.on&&L.state==='ok'&&L.every>60)paintRow(L)})},1000);
+
+/* ───────────────────────── ridgeline + lookout ───────────────────────── */
+(function(){const Wd=2400,Hh=420,cols=['#f8a85e','#ea7a42','#c94d40','#8f3049','#532247','#23122f'];let s=11;const rnd=()=>(s=s*16807%2147483647)/2147483647;let out='';
+  cols.forEach((c,i)=>{const base=Hh*(.3+i*.125),amp=74-i*8,ph=[rnd()*9,rnd()*9,rnd()*9],f=x=>base-amp*(.55*Math.sin(x*.0017*(1+i*.3)+ph[0])+.3*Math.sin(x*.0049+ph[1])+.15*Math.sin(x*.0127+ph[2]));
+   let d=`M0 ${Hh}`;for(let x=0;x<=Wd;x+=i>=3?7:14){const y=f(x);d+=`L${x} ${y.toFixed(1)}`;if(i>=3){const th=(7+rnd()*17)*(i-2)*.85;d+=`L${x+3.5} ${(y-th).toFixed(1)}`}}
+   let tower='';if(i===4){const x=1480,y=f(x);tower=`<path d="M${x-13} ${y+8}L${x-9} ${y-64}h3L${x+1} ${y+8}zM${x+13} ${y+8}L${x+9} ${y-64}h-3L${x-1} ${y+8}z"/><rect x="${x-19}" y="${y-88}" width="38" height="25"/><path d="M${x-25} ${y-87}L${x} ${y-104}L${x+25} ${y-87}z"/><rect x="${x-24}" y="${y-66}" width="48" height="3"/><rect x="${x-9}" y="${y-81}" width="18" height="11" fill="#ffd27a"/>`}
+   out+=`<g data-k="${i}" fill="${c}"><path d="${d}L${Wd} ${Hh}Z"/>${tower}</g>`});
+  $('#ridges').innerHTML=out;
+  addEventListener('pointermove',e=>{const k=(e.clientX/innerWidth-.5);document.querySelectorAll('#ridges g').forEach(g=>g.style.transform=`translateX(${(-k*(+g.dataset.k+1)*5).toFixed(1)}px)`)});
+})();
+
+/* ───────────────────────── state in the URL ───────────────────────── */
+let booted=false;
+function saveState(){if(!booted)return;const on=LAYERS.filter(L=>L.on).map(L=>L.id).join(',');try{history.replaceState(null,'',`#on=${on}${sunLive?'&sun=live':''}`);localStorage.setItem('allglobe.on',on)}catch(e){}}
+function boot(){
+  if(small()){$('#right').classList.add('shut');$('#left').classList.add('shut')}
+  renderGuide();const h=new URLSearchParams(location.hash.slice(1));let on=h.get('on');if(on==null){try{on=localStorage.getItem('allglobe.on')}catch(e){}}
+  const ids=on==null?SCENES['Hazards now']:on.split(',').filter(i=>byId[i]);ids.forEach(i=>setOn(byId[i],true,true));FOCUS=ids[0]||null;
+  if(h.get('sun')==='live')$('#bSun').click();
+  if(h.get('at')){const[a,o,d]=h.get('at').split(',').map(Number);if(isFinite(a)&&isFinite(o)){cam.tLat=cam.lat=a;cam.tLon=cam.lon=o;cam.tDist=cam.dist=d||3;spin=false;$('#bSpin').classList.remove('on')}}
+  if(h.get('open'))h.get('open').split(',').forEach(i=>$('#L_'+i)?.classList.add('open'));
+  if(h.get('sel')){const[id,n]=h.get('sel').split(':'),L=byId[id];if(L){const t=setInterval(()=>{if(L.view.length){clearInterval(t);const key=L.sort&&SORT==='m'?L.sort:SORT;const it=[...L.view].sort((x,y)=>key==='ts'?(y.ts||0)-(x.ts||0):y.m-x.m)[+n||0];FOCUS=id;renderTabs();renderFeed();select(L,it,true)}},400)}}
+  booted=true;renderTabs();renderFeed();
+}
+
+/* ───────────────────────── frame loop ───────────────────────── */
+const sunNow=()=>{const d=new Date,doy=(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())-Date.UTC(d.getUTCFullYear(),0,0))/864e5,h=d.getUTCHours()+d.getUTCMinutes()/60;return ll2v(-23.44*Math.cos(2*Math.PI*(doy+10)/365),-(h-12)*15)};
+let lastPick=0;
+function frame(now){
+  requestAnimationFrame(frame);uTime.value=now/1000;
+  if(spin&&now>spinPause&&!ptrs.size&&!SEL)cam.tLon+=.018;
+  cam.lat=lerp(cam.lat,cam.tLat,.09);cam.lon=lerp(cam.lon,cam.tLon,.09);cam.dist=lerp(cam.dist,cam.tDist,.09);
+  camera.position.copy(ll2v(cam.lat,cam.lon,cam.dist));camera.lookAt(0,0,0);camera.updateMatrixWorld();
+  uScale.value=DPR*clamp(Math.pow(3.1/cam.dist,.55),.7,1.9);
+  if(sunLive)U.uSun.value.lerp(sunNow(),.08).normalize();
+  else{const m=camera.matrixWorld.elements,n=camera.position.clone().normalize();U.uSun.value.lerp(n.multiplyScalar(.5).add(new THREE.Vector3(m[0],m[1],m[2]).multiplyScalar(.82)).add(new THREE.Vector3(m[4],m[5],m[6]).multiplyScalar(.3)).normalize(),.08).normalize()}
+  U.uLive.value=lerp(U.uLive.value,baseLive&&U.tLive.value?.image?1:0,.05);
+  renderer.render(scene,camera);
+  const ret=$('#ret');
+  if(SEL&&SEL.it.p){const p=SEL.it.p;if(p.dot(camera.position)>1){const[x,y]=screenOf(p);ret.style.display='block';ret.style.left=x+'px';ret.style.top=y+'px'}else ret.style.display='none'}
+  if(mouse&&!ptrs.size&&now-lastPick>60){lastPick=now;const h=pick(mouse[0],mouse[1]),tip=$('#tip');
+    if(h){if(hover!==h.it){hover=h.it;tip.innerHTML=`<b>${esc(h.it.t)}</b><small>${esc(h.it.d||'')}</small>`}tip.style.display='block';tip.style.left=Math.min(mouse[0]+16,W-290)+'px';tip.style.top=(mouse[1]+16)+'px';canvas.classList.add('hot')}
+    else{hover=null;tip.style.display='none';canvas.classList.remove('hot')}}
+}
+boot();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
