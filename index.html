@@ -1103,14 +1103,13 @@ async function pump(){talking=true;while(Q.length){const{text,onStart}=Q.shift()
   talking=false}
 const devSpeak=text=>new Promise(res=>{if(!('speechSynthesis'in window))return res();const u=new SpeechSynthesisUtterance(text);u.rate=1;u.onend=u.onerror=()=>res();speechSynthesis.speak(u);setTimeout(res,45000)});
 async function xi(path,opt){const r=await fetch(RELAY+path,opt);if(!r.ok){let m='HTTP '+r.status;try{m=(await r.json()).error||m}catch(e){}throw new Error(m)}return r}
-const clip=async(text,voice,tail)=>(await xi('/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text.slice(0,500),voice:voice||undefined,tail})})).blob();
+const clip=async(text,voice)=>(await xi('/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text.slice(0,500),voice:voice||undefined})})).blob();
 const playClip=async blob=>{const url=URL.createObjectURL(blob);try{await new Promise((res,rej)=>{audio.onended=res;audio.onerror=()=>rej(new Error('audio playback failed'));audio.src=url;audio.play().catch(rej);setTimeout(res,60000)})}finally{URL.revokeObjectURL(url)}};
-/* one clip per event: the picked voice reads the sentence and closes it with the catchphrase; the SLJ, MF voice gets the slow, steady delivery */
-async function elSpeak(text){const slj=!!VO.voice2&&VO.voice===VO.voice2;await playClip(await clip(text.replace(/[\s.!?,;:]+$/,'')+', muthaFUCKA.',VO.voice,slj||undefined))}
+async function elSpeak(text){await playClip(await clip(text,VO.voice))}
 async function xiConnect(){
   delete VO.key;delete VO.model;$('#xiStat').textContent='Loading voices…';
-  try{const j=await(await xi('/voices')).json(),v=j.voices;if(j.catchphrase)v.unshift({id:j.catchphrase,name:'SLJ, MF'});if(!VO.slj||!v.some(x=>x.id===VO.voice)){VO.voice=v[0]?.id;VO.slj=1}
-    delete VO.v2set;VO.voice2=j.catchphrase||'';
+  try{const j=await(await xi('/voices')).json(),v=j.voices;if(!v.some(x=>x.id===VO.voice))VO.voice=v[0]?.id;
+    delete VO.v2set;delete VO.voice2;delete VO.slj;
     $('#xiVoice').innerHTML=v.map(x=>`<option value="${esc(x.id)}"${x.id===VO.voice?' selected':''}>${esc(x.name)}${x.accent?' · '+esc(x.accent):''}</option>`).join('');
     $('#xiStat').textContent=`${v.length} ElevenLabs voices ready. Press Test voice to hear the one you picked.`}
   catch(e){$('#xiStat').textContent=`Couldn't load the ElevenLabs voices (${e.message}). Your device voice will be used.`}
@@ -1125,7 +1124,7 @@ xiConnect();
 renderAlerts();nstat();EVL.forEach(poll);
 
 /* ───────────────────────── update check ───────────────────────── */
-const BUILD='20261204055441';
+const BUILD='20261204060930';
 async function checkUpdate(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=/const BUILD\s*=\s*'([^']+)'/.exec(t);if(m&&m[1]!==BUILD)$('#bUpd').style.display='block'}catch(e){}}
 $('#bUpd').onclick=()=>{location.replace(location.pathname+'?v='+Date.now()+location.hash)};
 setInterval(checkUpdate,180e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
