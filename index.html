@@ -235,10 +235,9 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
     </div>
     <div class="vbox">
       <span class="cap">Read-aloud voice · ElevenLabs</span>
-      <p>Paste your ElevenLabs API key to hear events in an ElevenLabs voice. It is saved only in this browser and sent only to ElevenLabs. Without a key, your device's built-in voice is used.</p>
-      <div class="r"><input id="xiKey" type="password" placeholder="ElevenLabs API key" autocomplete="off"><button class="mini" id="xiGo" style="margin:0">Connect</button></div>
+      <p>Events are read in an ElevenLabs voice. Pick the voice below; no key or sign-in is needed. If ElevenLabs can't be reached, your device's built-in voice is used.</p>
       <div class="r"><select id="xiVoice"><option value="">Default voice</option></select></div>
-            <div class="r"><select id="xiVoice2" aria-label="Catchphrase voice"><option value="">Catchphrase voice: none (press Connect to choose)</option></select></div>
+            <div class="r"><select id="xiVoice2" aria-label="Catchphrase voice"><option value="">Catchphrase voice: none</option></select></div>
       <p id="xiStat"></p><button class="mini" id="xiTest">Test voice</button><button class="mini" id="xiStop">Stop speaking</button>
     </div>
     <div class="vbox"><span class="cap">Recent alerts</span><div id="alog"><p>Nothing yet. New events will be listed here.</p></div></div>
@@ -292,6 +291,8 @@ const centroid=ring=>{const v=new THREE.Vector3();for(const[lo,la]of ring)v.add(
 /* ───────────────────────── sources ─────────────────────────
    Each source: one keyless, CORS-open endpoint and its own visual language.
    item = {id,lat,lon,m (metric),sz 0..1,c color,t title,d subtitle,ts,cat,url,rows,alt,paths,fill,raw} */
+/* AllGlobe's own relay: holds the ElevenLabs key and fetches the one feed that refuses browser calls */
+const RELAY='https://allglobe-relay.safetymanaged.workers.dev';
 const SHAPE={disc:0,ripple:1,volcano:2,flame:3,diamond:4,spiral:5,drop:6,breath:7,haze:8,star:9,stamp:10,plus:11,plane:12,sweep:13,pine:14,hex:15,cross:16,chevron:17,sun:18,rocket:19,bolt:20,wave:21,sqripple:22,aster:23,bars:24,ember:25,capsule:26,donut:27,hollow:28,clash:29,tally:30};
 const quakeCol=m=>ramp(m,[[0,'#ffe9a8'],[3,'#ffc24d'],[4.5,'#ff8433'],[6,'#ff2e63']]);
 const aqiCol=a=>ramp(a,[[0,'#63e06b'],[51,'#ffe24d'],[101,'#ff9a3c'],[151,'#ff4d4d'],[201,'#b06cff'],[301,'#a0304f']]);
@@ -648,6 +649,16 @@ const LAYERS=[
  parse:j=>{const d=j.data,s=d.stats,inc=d.increase||{},N={personnel_units:'Personnel',tanks:'Tanks',armoured_fighting_vehicles:'Armoured vehicles',artillery_systems:'Artillery systems',mlrs:'Rocket launchers',aa_warfare_systems:'Air defence systems',planes:'Aircraft',helicopters:'Helicopters',uav_systems:'Drones',cruise_missiles:'Cruise missiles',warships_cutters:'Ships and boats',submarines:'Submarines',vehicles_fuel_tanks:'Vehicles and fuel tanks',special_military_equip:'Special equipment'};
   return[{id:'ualoss',lat:50.45,lon:30.52,alt:.03,m:d.day,sz:1,c:'#ffd166',t:`Day ${nf(d.day)} of the full-scale invasion`,d:`Claimed Russian losses as of ${d.date}`,ts:Date.parse(d.date),url:d.resource,
    rows:[...Object.entries(N).filter(([k])=>s[k]!=null).map(([k,n])=>[n,`${nf(s[k])}${inc[k]?` (+${nf(inc[k])} in the past day)`:''}`]),['Source','Ukraine General Staff claim, unverified']]}]}},
+{id:'uaraid',cat:'World',icon:'⚠',name:'Ukraine air raid alerts',agency:'Ukraine\'s air raid sirens, via the Ubilling public mirror',color:'#ff3b5c',every:60,home:'Ukraine',homeOnly:true,
+ desc:'Which regions of Ukraine have air raid sirens sounding right now. Regions under alert are painted red and pulse; the rest are outlined. It comes from a volunteer mirror of the official alert system, so treat it as a guide and not a safety service. Crimea is not reported.',
+ look:'Regions painted red while sirens sound',viz:{shape:SHAPE.ripple,size:[18,26],fill:true,dash:0},
+ legend:[['#ff3b5c','Sirens active'],['#8fa3b8','No alert']],fmt:it=>it.cat,sort:'m',
+ async load(L){const[geo,j]=await Promise.all([L.geo||(L.geo=J('https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/UKR/ADM1/geoBoundaries-UKR-ADM1_simplified.geojson').catch(e=>{L.geo=null;throw e})),J(RELAY+'/ua-alerts')]);
+  const by=new Map(j.regions.map(r=>[r.name,r]));
+  return geo.features.map(f=>{const n=f.properties.shapeName,r=by.get(n),on=!!r?.alert,c=on?'#ff3b5c':'#8fa3b8',cat=on?'Sirens active':r?'No alert':'Not reported';
+   const P=polys(f.geometry).filter(q=>q.outer.length>3).sort((a,b)=>b.outer.length-a.outer.length).slice(0,5).map(q=>({outer:thin(q.outer.map(c=>[c[0],c[1]]),240),holes:q.holes.filter(h=>h.length>12).slice(0,2).map(h=>thin(h.map(c=>[c[0],c[1]]),80))}));if(!P.length)return null;const[lat,lon]=centroid(P[0].outer);
+   return{id:n,lat,lon,m:on?1:0,sz:.6,noPoint:!on,c,cat,t:n,d:on?`Sirens active · started ${ago(r.changed)}`:r?'No alert right now':'Not reported by this feed',ts:on?r.changed:j.updated,fill:on?P:null,paths:P.map(q=>({c:q.outer,color:c})),
+    rows:[['Status',cat],on&&['Alert started',dt(r.changed)],['Feed updated',dt(j.updated)],['Source','Ubilling mirror of Ukraine\'s official alerts']].filter(Boolean)}}).filter(Boolean)}},
 ];
 ['volcanoes','fires','alerts','spc','airnow','streams','floods','tides','fema','spending','parks','airports','amtrak','radar'].forEach(i=>LAYERS.find(L=>L.id===i).scope='US');
 ['aurora','iss'].forEach(i=>LAYERS.find(L=>L.id===i).scope='any');
@@ -670,6 +681,7 @@ const EV={quakes:{n:'earthquake',say:it=>it.t.replace(/^M /,'Magnitude ').replac
  geonet:{n:'earthquake in New Zealand',say:it=>it.t.replace(/^M /,'Magnitude ').replace(':',' earthquake,')+', New Zealand'},
  nzvolc:{n:'volcano alert change',key:it=>it.id+it.m,skip:it=>!it.m,say:it=>`${it.t} volcano in New Zealand is now at alert level ${it.m}.`},
  canalerts:{n:'Canadian weather alert',say:it=>`${it.t}, ${it.d.split(' · ')[0]}.`},ukfloods:{n:'flood warning in England',key:it=>it.id+it.cat,say:it=>`${it.cat} for ${it.t}.`},
+ uaraid:{n:'air raid alert in Ukraine',key:it=>it.id+it.cat,skip:it=>!it.m,say:it=>`Air raid alert in ${it.t}, Ukraine.`},
  nswfires:{n:'bush fire incident',key:it=>it.id+it.cat,say:it=>`Bush fire in New South Wales. ${it.t}. ${it.cat}.`},
  fema:{n:'disaster declaration',say:it=>`New federal disaster declaration. ${it.t}. ${it.d.split(' · ').slice(0,2).join(', ')}.`}};
 
@@ -1083,34 +1095,37 @@ function onEvents(L,fresh,force){
 }
 const COMPASS={N:'north',S:'south',E:'east',W:'west',NE:'northeast',NW:'northwest',SE:'southeast',SW:'southwest',NNE:'north-northeast',ENE:'east-northeast',ESE:'east-southeast',SSE:'south-southeast',SSW:'south-southwest',WSW:'west-southwest',WNW:'west-northwest',NNW:'north-northwest'};
 const speakable=s=>s.replace(/\bkm\b/g,'kilometers').replace(/\bmi\b/g,'miles').replace(/\b([NSEW]{1,3}) of\b/g,(m,d)=>(COMPASS[d]||d)+' of').replace(/\s+/g,' ').trim();
-/* speech queue: ElevenLabs when a key is saved, otherwise the device voice */
+/* speech queue: ElevenLabs through the AllGlobe relay (which holds the key), with the device voice as the fallback */
 const audio=new Audio,Q=[];let talking=false,elWarned=false;
 const unlockAudio=()=>{try{audio.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';audio.play().catch(()=>{})}catch(e){}};
-function say(text,onStart){Q.push({text,onStart});if(VO.key&&VO.voice2)Q.push({text:'Motherfucker.',voice:VO.voice2});if(Q.length>10)Q.splice(0,Q.length-10);if(!talking)pump()}
+function say(text,onStart){Q.push({text,onStart});if(VO.voice2)Q.push({text:'Motherfucker.',voice:VO.voice2});if(Q.length>10)Q.splice(0,Q.length-10);if(!talking)pump()}
 async function pump(){talking=true;while(Q.length){const{text,onStart,voice}=Q.shift();try{onStart&&onStart()}catch(e){}
-    try{if(VO.key)await elSpeak(text,voice);else await devSpeak(text)}catch(e){if(VO.key&&!elWarned){elWarned=true;toast(`ElevenLabs couldn't speak (${e.message}). Using your device voice instead.`);$('#xiStat').textContent='Last ElevenLabs error: '+e.message}try{await devSpeak(text)}catch(_){}}}
+    try{await elSpeak(text,voice)}catch(e){if(voice)continue;if(!elWarned){elWarned=true;toast(`ElevenLabs couldn't speak (${e.message}). Using your device voice instead.`);$('#xiStat').textContent='Last ElevenLabs error: '+e.message}try{await devSpeak(text)}catch(_){}}}
   talking=false}
 const devSpeak=text=>new Promise(res=>{if(!('speechSynthesis'in window))return res();const u=new SpeechSynthesisUtterance(text);u.rate=1;u.onend=u.onerror=()=>res();speechSynthesis.speak(u);setTimeout(res,45000)});
-async function xi(path,opt={}){const r=await fetch('https://api.elevenlabs.io'+path,{...opt,headers:{'xi-api-key':VO.key,...(opt.headers||{})}});if(!r.ok){let m='HTTP '+r.status;try{const j=await r.json();m=j.detail?.message||j.detail||m}catch(e){}throw new Error(typeof m==='string'?m:'HTTP '+r.status)}return r}
-async function elSpeak(text,voice){const r=await xi(`/v1/text-to-speech/${encodeURIComponent(voice||VO.voice||'21m00Tcm4TlvDq8ikWAM')}?output_format=mp3_44100_128`,{method:'POST',headers:{'Content-Type':'application/json',Accept:'audio/mpeg'},body:JSON.stringify({text,model_id:VO.model||'eleven_flash_v2_5'})});
+async function xi(path,opt){const r=await fetch(RELAY+path,opt);if(!r.ok){let m='HTTP '+r.status;try{m=(await r.json()).error||m}catch(e){}throw new Error(m)}return r}
+async function elSpeak(text,voice){const r=await xi('/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text.slice(0,500),voice:voice||VO.voice||undefined})});
   const url=URL.createObjectURL(await r.blob());try{await new Promise((res,rej)=>{audio.onended=res;audio.onerror=()=>rej(new Error('audio playback failed'));audio.src=url;audio.play().catch(rej);setTimeout(res,60000)})}finally{URL.revokeObjectURL(url)}}
 async function xiConnect(){
-  VO.key=$('#xiKey').value.trim();elWarned=false;if(!VO.key){delete VO.voice;store('allglobe.voice',VO);$('#xiStat').textContent='No key saved. Using your device voice.';return}
-  $('#xiStat').textContent='Connecting to ElevenLabs…';let msg=[];
-  try{const j=await(await xi('/v1/voices')).json();$('#xiVoice').innerHTML=j.voices.map(v=>`<option value="${esc(v.voice_id)}"${v.voice_id===VO.voice?' selected':''}>${esc(v.name)}${v.labels?.accent?' · '+esc(v.labels.accent):''}</option>`).join('');VO.voice=$('#xiVoice').value;if(!VO.voice2){const s=j.voices.find(v=>v.name==='SLJ, MF');if(s)VO.voice2=s.voice_id}$('#xiVoice2').innerHTML='<option value="">No catchphrase</option>'+j.voices.map(v=>`<option value="${esc(v.voice_id)}"${v.voice_id===VO.voice2?' selected':''}>${esc(v.name)}</option>`).join('');msg.push(`${j.voices.length} voices loaded`)}catch(e){msg.push(`couldn't list voices (${e.message}), so the default voice will be used`)}
-  try{const m=(await(await xi('/v1/models')).json()).filter(x=>x.can_do_text_to_speech!==false),pick=m.find(x=>/flash/.test(x.model_id))||m.find(x=>/turbo/.test(x.model_id))||m[0];if(pick){VO.model=pick.model_id;msg.push('model '+pick.model_id)}}catch(e){}
-  store('allglobe.voice',VO);$('#xiStat').textContent='Key saved in this browser: '+msg.join(', ')+'. Press Test voice to confirm it speaks.';
+  delete VO.key;delete VO.model;$('#xiStat').textContent='Loading voices…';
+  try{const v=(await(await xi('/voices')).json()).voices;if(!v.some(x=>x.id===VO.voice))VO.voice=v[0]?.id;
+    if(!VO.v2set){const s=v.find(x=>x.name==='SLJ, MF');if(s)VO.voice2=s.id}else if(VO.voice2&&!v.some(x=>x.id===VO.voice2))VO.voice2='';
+    $('#xiVoice').innerHTML=v.map(x=>`<option value="${esc(x.id)}"${x.id===VO.voice?' selected':''}>${esc(x.name)}${x.accent?' · '+esc(x.accent):''}</option>`).join('');
+    $('#xiVoice2').innerHTML='<option value="">No catchphrase</option>'+v.map(x=>`<option value="${esc(x.id)}"${x.id===VO.voice2?' selected':''}>${esc(x.name)}</option>`).join('');
+    $('#xiStat').textContent=`${v.length} ElevenLabs voices ready. Press Test voice to hear the one you picked.`}
+  catch(e){$('#xiStat').textContent=`Couldn't load the ElevenLabs voices (${e.message}). Your device voice will be used.`}
+  store('allglobe.voice',VO);
 }
-$('#xiGo').onclick=xiConnect;$('#xiVoice2').onchange=e=>{VO.voice2=e.target.value;store('allglobe.voice',VO)};if(VO.voice2)$('#xiVoice2').innerHTML=`<option value="${esc(VO.voice2)}">Saved catchphrase voice</option>`;$('#xiVoice').onchange=e=>{VO.voice=e.target.value;store('allglobe.voice',VO)};
+$('#xiVoice2').onchange=e=>{VO.voice2=e.target.value;VO.v2set=true;store('allglobe.voice',VO)};$('#xiVoice').onchange=e=>{VO.voice=e.target.value;store('allglobe.voice',VO)};
 $('#xiTest').onclick=()=>{unlockAudio();elWarned=false;say('This is All Globe. Magnitude 4.6 earthquake, 12 kilometers north of the lookout tower.')};
 $('#xiStop').onclick=()=>{Q.length=0;try{audio.pause();speechSynthesis.cancel()}catch(e){}};
 $('#ntest').onclick=()=>{unlockAudio();const L=EVL.find(L=>watching(L)&&L.items.length);if(!L){toast(EVL.some(watching)?'Still loading that source. Try again in a few seconds.':'Tick Notify, Zoom, or Read aloud on at least one source first.');return}
   onEvents(L,[[...L.items].sort((a,b)=>b.m-a.m)[0]],true)};
-if(VO.key){$('#xiKey').value=VO.key;$('#xiStat').textContent='An ElevenLabs key is saved in this browser.';if(VO.voice)$('#xiVoice').innerHTML=`<option value="${esc(VO.voice)}">Saved voice</option>`}
+xiConnect();
 renderAlerts();nstat();EVL.forEach(poll);
 
 /* ───────────────────────── update check ───────────────────────── */
-const BUILD='20261204050649';
+const BUILD='20261204052307';
 async function checkUpdate(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=/const BUILD\s*=\s*'([^']+)'/.exec(t);if(m&&m[1]!==BUILD)$('#bUpd').style.display='block'}catch(e){}}
 $('#bUpd').onclick=()=>{location.replace(location.pathname+'?v='+Date.now()+location.hash)};
 setInterval(checkUpdate,180e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
