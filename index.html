@@ -146,6 +146,7 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
 #dock .chip:hover{border-color:var(--line)}
 #dock .chip.on{background:rgba(255,138,61,.18);color:var(--gold);border-color:rgba(255,138,61,.5)}
 
+#credit{position:fixed;z-index:2;right:10px;bottom:4px;font-size:9.5px;color:rgba(255,238,218,.5);pointer-events:none}
 #tip{position:fixed;z-index:6;pointer-events:none;padding:8px 11px;border-radius:10px;max-width:280px;display:none;font-size:12.5px}
 #tip b{display:block} #tip small{color:var(--dim)}
 #ret{position:fixed;z-index:3;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:2px solid #fff3df;box-shadow:0 0 0 2px rgba(255,138,61,.7),0 0 22px rgba(255,138,61,.9);pointer-events:none;display:none;animation:ret 1.6s infinite ease-in-out}
@@ -248,9 +249,11 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
   <span class="sep"></span>
   <button class="chip on" id="bSpin" title="Slowly rotate the globe">Spin</button>
   <button class="chip" id="bSun" title="Golden hour keeps your view lit. Live sun shows real day and night.">Golden hour</button>
+  <button class="chip" id="bBord" title="Draw country and U.S. state borders">Borders</button>
   <button class="chip" id="bBase" title="Swap the surface for yesterday's NASA satellite mosaic, with real clouds">Blue Marble</button>
 </div>
 
+<div id="credit">Imagery: NASA · Esri, Maxar, Earthstar Geographics · USGS</div>
 <div id="tip" class="glass"></div>
 <div id="ret"></div>
 <div id="toast" class="glass"></div>
@@ -543,6 +546,58 @@ scene.add(new THREE.Mesh(new THREE.SphereGeometry(1.2,96,64),new THREE.ShaderMat
   vec3 col=mix(vec3(.45,.2,.6),vec3(1.,.55,.3),d);gl_FragColor=vec4(col,i*.85);}`})));
 LAYERS.forEach(L=>{L.group.visible=false;scene.add(L.group)});
 
+/* sharp imagery: map tiles are patched onto the sphere as you zoom in, so the surface never goes soft */
+const TILE_FS=`uniform sampler2D tMap,tNight,tSpec;uniform vec3 uSun;uniform float uFade,uMask;varying vec2 vUv;varying vec3 vP;
+ void main(){if(dot(vP,cameraPosition)<1.)discard;vec3 N=normalize(vP),V=normalize(cameraPosition-vP);
+  vec2 q=vec2(atan(-N.z,N.x)/6.2831853+.5,asin(N.y)/3.14159265+.5);
+  float sd=dot(N,uSun),day=smoothstep(-.14,.22,sd);vec3 base=texture2D(tMap,vUv).rgb;
+  float lum=dot(base,vec3(.3,.59,.11));vec3 g=mix(base,vec3(lum)*vec3(1.3,.95,.72),.2);g=pow(g,vec3(.88))*1.12;
+  vec3 lit=g*(.3+max(sd,0.));lit+=g*vec3(1.3,.5,.3)*exp(-pow(sd/.2,2.))*.5;
+  vec3 H=normalize(uSun+V);lit+=vec3(1.,.72,.45)*pow(max(dot(N,H),0.),70.)*texture2D(tSpec,q).r*.75;
+  vec3 night=texture2D(tNight,q).rgb*vec3(1.5,1.05,.6)*1.35+g*vec3(.09,.07,.17);
+  vec3 col=mix(night,lit,day);col+=mix(vec3(.4,.22,.55),vec3(1.,.6,.36),day)*pow(1.-max(dot(N,V),0.),3.2)*.75;
+  gl_FragColor=vec4(col,uFade*mix(1.,smoothstep(.03,.1,dot(base,vec3(.33))),uMask));}`;
+const tiles=new Map,tileGroup=new THREE.Group;scene.add(tileGroup);globe.renderOrder=-30;let liveDate='';
+const TSRC={S:[(z,x,y)=>`https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,(z,x,y)=>`https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`],
+ L:[(z,x,y)=>`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_CorrectedReflectance_TrueColor/default/${liveDate}/GoogleMapsCompatible_Level9/${z}/${y}/${x}.jpg`]};
+function makeTile(src,z,x,y){
+  const n=1<<z,seg=z<7?12:6,pos=[],uv=[],idx=[];
+  for(let j=0;j<=seg;j++){const lat=Math.atan(Math.sinh(Math.PI*(1-2*(y+j/seg)/n)))/D2R;for(let i=0;i<=seg;i++){const v=ll2v(lat,(x+i/seg)/n*360-180);pos.push(v.x,v.y,v.z);uv.push(i/seg,1-j/seg)}}
+  for(let j=0;j<seg;j++)for(let i=0;i<seg;i++){const a=j*(seg+1)+i,c=a+seg+1;idx.push(a,c,a+1,a+1,c,c+1)}
+  const g=new THREE.BufferGeometry;g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);
+  const mat=new THREE.ShaderMaterial({uniforms:{tMap:{value:null},tNight:U.tNight,tSpec:U.tSpec,uSun:U.uSun,uFade:{value:0},uMask:{value:src==='L'?1:0}},transparent:true,depthTest:false,depthWrite:false,side:THREE.DoubleSide,
+    vertexShader:`varying vec2 vUv;varying vec3 vP;void main(){vUv=uv;vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:TILE_FS});
+  const mesh=new THREE.Mesh(g,mat);mesh.frustumCulled=false;mesh.renderOrder=-20+z*.1;mesh.visible=false;tileGroup.add(mesh);
+  const t={mesh,mat,z,ready:false,dead:false,want:true,used:performance.now()},urls=TSRC[src].map(f=>f(z,x,y));
+  const tryLoad=i=>TL.load(urls[i],tx=>{if(t.dead){tx.dispose();return}tx.anisotropy=8;mat.uniforms.tMap.value=tx;t.ready=true},undefined,()=>{if(i+1<urls.length)tryLoad(i+1);else t.failed=true});
+  tryLoad(0);return t;
+}
+function updateTiles(){
+  const src=baseLive&&U.tLive.value?.image?'L':'S',pxRad=H*Math.min(DPR,1.5)/(2*Math.tan(camera.fov*D2R/2)*(cam.dist-1));
+  let z=Math.min(src==='L'?9:13,Math.ceil(Math.log2(2*Math.PI*pxRad/256*Math.max(.25,Math.cos(cam.lat*D2R)))-.4));
+  const need=new Set;
+  if(z>=5){const hz=Math.acos(1/cam.dist),av=(cam.dist-1)*Math.tan(camera.fov*D2R/2)*(1.2+(sheet?.4:.09)),a=Math.min(hz,av*(1+av*av))/D2R,ah=Math.min(hz,av*camera.aspect*(1+av*av))/D2R,la0=clamp(cam.lat-a,-84,84),la1=clamp(cam.lat+a,-84,84),dl=Math.min(179.9,ah/Math.max(.1,Math.cos(Math.max(Math.abs(la0),Math.abs(la1))*D2R)));
+    const my=(la,n)=>clamp(Math.floor((1-Math.asinh(Math.tan(la*D2R))/Math.PI)/2*n),0,n-1);let n,x0,x1,y0,y1;
+    for(;;z--){n=1<<z;x0=Math.floor((cam.lon-dl+180)/360*n);x1=Math.floor((cam.lon+dl+180)/360*n);y0=my(la1,n);y1=my(la0,n);if((x1-x0+1)*(y1-y0+1)<=84||z<5)break}
+    if(z>=5)for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const xx=((x%n)+n)%n,k=`${src}/${z}/${xx}/${y}`;need.add(k);let t=tiles.get(k);if(!t)tiles.set(k,t=makeTile(src,z,xx,y));t.used=performance.now()}}
+  let done=true;for(const k of need){const t=tiles.get(k);if(!t.ready&&!t.failed)done=false}
+  for(const[k,t]of tiles){t.want=need.has(k);t.mesh.visible=t.ready&&(t.want||(!done&&t.mesh.visible&&k[0]===src))}
+  if(tiles.size>240){const old=[...tiles].filter(([k])=>!need.has(k)).sort((a,b)=>a[1].used-b[1].used).slice(0,tiles.size-200);for(const[k,t]of old){t.dead=true;tileGroup.remove(t.mesh);t.mesh.geometry.dispose();t.mat.uniforms.tMap.value?.dispose();t.mat.dispose();tiles.delete(k)}}
+}
+/* optional borders: countries (Natural Earth) and U.S. states (Census cartographic boundaries) */
+let borders=null,bordersOn=false;
+async function loadBorders(){
+  borders=new THREE.Group;borders.renderOrder=0;scene.add(borders);
+  const add=(topo,rgba)=>{const[sx,sy]=topo.transform.scale,[tx,ty]=topo.transform.translate,pos=[];
+    for(const arc of topo.arcs){let x=0,y=0,p=null;for(const[dx,dy]of arc){x+=dx;y+=dy;const v=ll2v(y*sy+ty,x*sx+tx,1.0006);if(p)pos.push(p.x,p.y,p.z,v.x,v.y,v.z);p=v}}
+    const g=new THREE.BufferGeometry;g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    const m=new THREE.LineSegments(g,new THREE.ShaderMaterial({uniforms:{uCol:{value:new THREE.Vector4(...rgba)}},transparent:true,depthTest:false,depthWrite:false,
+      vertexShader:`varying float vVis;void main(){vVis=smoothstep(0.,.05,dot(position,cameraPosition)-1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform vec4 uCol;varying float vVis;void main(){gl_FragColor=vec4(uCol.rgb,uCol.a*vVis);}`}));
+    m.frustumCulled=false;m.renderOrder=.5;borders.add(m)};
+  const[w,s]=await Promise.all([J('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json'),J('https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json')]);
+  add(w,[1,.93,.82,.6]);add(s,[1,.82,.6,.5]);
+}
+
 /* shared materials: one glyph shader, one line shader */
 const uTime={value:0},uScale={value:1};
 const POINT_VS=`attribute float aSize;attribute vec3 aColor;attribute float aPhase;uniform float uScale;varying vec3 vC;varying float vPh;varying float vVis;
@@ -718,7 +773,7 @@ function renderDetail(keepMore){
    <table class="kv">${(it.rows||[]).filter(r=>r[1]!=null&&r[1]!=='').map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}<tr><td>Coordinates</td><td>${it.lat.toFixed(3)}°, ${it.lon.toFixed(3)}°</td></tr></table>
    <div id="dmore">${old||''}</div>
    ${safeUrl(it.url)?`<a class="mini" href="${esc(it.url)}" target="_blank" rel="noopener">Open official record ↗</a>`:''}${L.more===undefined||L.id!=='parks'?`<button class="mini" id="dfc">Forecast here</button>`:''}<button class="mini" id="dfly">Zoom in</button>`;
-  $('#dfly').onclick=()=>fly(it.lat,it.lon,1.55);
+  $('#dfly').onclick=()=>fly(it.lat,it.lon,Math.max(1.03,1+(cam.tDist-1)*.35));
   const fb=$('#dfc');if(fb)fb.onclick=async()=>{fb.textContent='Asking NWS…';const h=await forecastHTML(it.lat,it.lon);$('#dmore').insertAdjacentHTML('beforeend',`<div class="more">${h}</div>`);fb.remove()};
   if(L.more&&!keepMore){const tok=++detTok;$('#dmore').innerHTML=`<div class="more">Fetching live detail…</div>`;
     Promise.resolve(L.more(it)).then(h=>{if(tok===detTok)$('#dmore').innerHTML=h?`<div class="more">${h}</div>`:''}).catch(e=>{if(tok===detTok)$('#dmore').innerHTML=`<div class="more">Live detail isn't available right now (${esc(e.message)}).</div>`})}
@@ -746,12 +801,12 @@ addEventListener('resize',resize);resize();
 const ptrs=new Map;let dragged=0,pinch=0,mouse=null,hover=null;
 canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);dragged=0;canvas.classList.add('drag');if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1])}});
 canvas.addEventListener('pointermove',e=>{mouse=[e.clientX,e.clientY];const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];ptrs.set(e.pointerId,[e.clientX,e.clientY]);
-  if(ptrs.size===2){const[a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)cam.tDist=clamp(1+(cam.tDist-1)*pinch/d,1.18,8);pinch=d;dragged=9;return}
+  if(ptrs.size===2){const[a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)cam.tDist=clamp(1+(cam.tDist-1)*pinch/d,1.012,8);pinch=d;dragged=9;return}
   dragged+=Math.abs(dx)+Math.abs(dy);const k=2*Math.tan(camera.fov*D2R/2)*(cam.dist-1)/H/D2R;cam.tLon-=dx*k;cam.tLat=clamp(cam.tLat+dy*k,-85,85);spinPause=performance.now()+5000});
 const up=e=>{ptrs.delete(e.pointerId);pinch=0;if(!ptrs.size)canvas.classList.remove('drag')};
 canvas.addEventListener('pointerup',e=>{const was=ptrs.has(e.pointerId);up(e);if(was&&dragged<6)click(e.clientX,e.clientY)});
 canvas.addEventListener('pointercancel',up);canvas.addEventListener('pointerleave',()=>{mouse=null;$('#tip').style.display='none'});
-canvas.addEventListener('wheel',e=>{e.preventDefault();cam.tDist=clamp(1+(cam.tDist-1)*Math.exp(e.deltaY*.0012),1.18,8);spinPause=performance.now()+5000},{passive:false});
+canvas.addEventListener('wheel',e=>{e.preventDefault();cam.tDist=clamp(1+(cam.tDist-1)*Math.exp(e.deltaY*.0012),1.012,8);spinPause=performance.now()+5000},{passive:false});
 function pick(x,y){
   camera.updateMatrixWorld();const e=new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).elements,c=camera.position;let best=null,bd=1e9;
   for(const L of LAYERS){if(!L.on)continue;for(const it of L.view){const p=it.p;if(!p||p.x*c.x+p.y*c.y+p.z*c.z<1)continue;
@@ -769,8 +824,11 @@ $('#dock').addEventListener('click',e=>{const b=e.target.closest('[data-fly]');i
 $('#bSpin').onclick=e=>{spin=!spin;spinPause=0;e.target.classList.toggle('on',spin)};
 $('#bSun').onclick=e=>{sunLive=!sunLive;e.target.textContent=sunLive?'Live sun':'Golden hour';e.target.classList.toggle('on',sunLive);saveState()};
 let baseLive=false;
+function setBorders(on){bordersOn=on;$('#bBord').classList.toggle('on',on);try{localStorage.setItem('allglobe.borders',on?'1':'')}catch(e){}
+  if(on&&!borders)loadBorders().catch(e=>{toast("Couldn't load the border lines. Try again in a moment.");borders&&scene.remove(borders);borders=null;setBorders(false)});if(borders)borders.visible=on}
+$('#bBord').onclick=()=>setBorders(!bordersOn);
 $('#bBase').onclick=e=>{baseLive=!baseLive;e.target.textContent=baseLive?'Today from orbit':'Blue Marble';e.target.classList.toggle('on',baseLive);
-  if(baseLive&&!U.tLive.value){const d=new Date(Date.now()-864e5).toISOString().slice(0,10);toast(`Fetching NASA's ${d} satellite mosaic…`);
+  if(baseLive&&!U.tLive.value){const d=liveDate=new Date(Date.now()-864e5).toISOString().slice(0,10);toast(`Fetching NASA's ${d} satellite mosaic…`);
     U.tLive.value=TL.load(`https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=VIIRS_NOAA20_CorrectedReflectance_TrueColor&STYLES=&FORMAT=image/jpeg&WIDTH=4096&HEIGHT=2048&CRS=EPSG:4326&BBOX=-90,-180,90,180&TIME=${d}`,()=>toast(`Showing Earth as NOAA-20 saw it on ${d}.`),undefined,()=>{toast("NASA's imagery server didn't answer. Staying on Blue Marble.");baseLive=false;U.tLive.value=null;e.target.textContent='Blue Marble';e.target.classList.remove('on')})}};
 function panel(id,open){const el=$('#'+id);if(open==null)open=el.classList.contains('shut');el.classList.toggle('shut',!open);
   if(open)['left','right','alerts'].forEach(o=>{if(o!==id&&(small()||(o!=='left'&&id!=='left')))$('#'+o).classList.add('shut')})}
@@ -869,6 +927,7 @@ function boot(){
   if(small()){$('#right').classList.add('shut');$('#left').classList.add('shut')}
   renderGuide();const h=new URLSearchParams(location.hash.slice(1));let on=h.get('on');if(on==null){try{on=localStorage.getItem('allglobe.on')}catch(e){}}
   const ids=on==null?SCENES['Hazards now']:on.split(',').filter(i=>byId[i]);ids.forEach(i=>setOn(byId[i],true,true));FOCUS=ids[0]||null;
+  try{if(h.get('borders')||localStorage.getItem('allglobe.borders'))setBorders(true)}catch(e){}
   if(h.get('sun')==='live')$('#bSun').click();
   if(h.get('at')){const[a,o,d]=h.get('at').split(',').map(Number);if(isFinite(a)&&isFinite(o)){cam.tLat=cam.lat=a;cam.tLon=cam.lon=o;cam.tDist=cam.dist=d||3;spin=false;$('#bSpin').classList.remove('on')}}
   if(h.get('alerts')){h.get('alerts').split(',').forEach(i=>{if(EV[i])CFG[i]={notify:true,zoom:true,speak:true}});renderAlerts();EVL.forEach(poll)}
@@ -880,12 +939,13 @@ function boot(){
 
 /* ───────────────────────── frame loop ───────────────────────── */
 const sunNow=()=>{const d=new Date,doy=(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())-Date.UTC(d.getUTCFullYear(),0,0))/864e5,h=d.getUTCHours()+d.getUTCMinutes()/60;return ll2v(-23.44*Math.cos(2*Math.PI*(doy+10)/365),-(h-12)*15)};
-let lastPick=0;
+let lastPick=0,tileAt=0;
 function frame(now){
   requestAnimationFrame(frame);uTime.value=now/1000;if(sheetOpen()!==sheet)resize();
-  if(spin&&now>spinPause&&!ptrs.size&&!SEL)cam.tLon+=.018;
+  if(spin&&now>spinPause&&!ptrs.size&&!SEL)cam.tLon+=.018*Math.min(1,(cam.dist-1)/2);
   cam.lat=lerp(cam.lat,cam.tLat,.09);cam.lon=lerp(cam.lon,cam.tLon,.09);cam.dist=lerp(cam.dist,cam.tDist,.09);
-  camera.position.copy(ll2v(cam.lat,cam.lon,cam.dist));camera.lookAt(0,0,0);camera.updateMatrixWorld();
+  camera.position.copy(ll2v(cam.lat,cam.lon,cam.dist));camera.lookAt(0,0,0);camera.near=Math.max(.0008,(cam.dist-1)*.2);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  if(now-tileAt>220){tileAt=now;updateTiles()}for(const t of tiles.values())if(t.mesh.visible){const f=t.mat.uniforms.uFade;if(f.value<1)f.value=Math.min(1,f.value+.08)}if(borders)borders.visible=bordersOn;
   uScale.value=DPR*clamp(Math.pow(3.1/cam.dist,.55),.7,1.9);
   if(sunLive)U.uSun.value.lerp(sunNow(),.08).normalize();
   else{const m=camera.matrixWorld.elements,n=camera.position.clone().normalize();U.uSun.value.lerp(n.multiplyScalar(.5).add(new THREE.Vector3(m[0],m[1],m[2]).multiplyScalar(.82)).add(new THREE.Vector3(m[4],m[5],m[6]).multiplyScalar(.3)).normalize(),.08).normalize()}
