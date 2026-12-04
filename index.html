@@ -860,13 +860,14 @@ WORLD.then(t=>{const[sx,sy]=t.transform.scale,[tx,ty]=t.transform.translate,arcs
   const ring=ids=>{const o=[];for(const i of ids){const a=i<0?[...arcs[~i]].reverse():arcs[i];for(let k=o.length?1:0;k<a.length;k++)o.push(a[k])}return o};
   NATIONS=new Map(t.objects.countries.geometries.filter(g=>g.arcs&&g.properties?.name).map(g=>[g.properties.name,(g.type==='Polygon'?[g.arcs]:g.arcs).map(p=>p.map(ring))]));
   const sel=$('#csel');sel.insertAdjacentHTML('beforeend',[...NATIONS.keys()].filter(n=>!USA_SET.includes(n)).sort().map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join(''));
-  if(COUNTRY!=='USA'&&COUNTRY!=='*'&&!NATIONS.has(COUNTRY))COUNTRY='USA';sel.value=COUNTRY;buildMask();refilter()}).catch(e=>console.warn('countries',e));
+  if(COUNTRY!=='USA'&&COUNTRY!=='*'&&!NATIONS.has(COUNTRY))COUNTRY='USA';sel.value=COUNTRY;buildMask();refilter();let saved=null;try{saved=localStorage.getItem('allglobe.country')}catch(e){}if(saved&&saved===COUNTRY&&!/[#&]at=/.test(location.hash)){flyCountry(COUNTRY);if(COUNTRY!=='*'){spin=false;$('#bSpin').classList.remove('on')}}}).catch(e=>console.warn('countries',e));
 function buildMask(){MASK=null;if(COUNTRY==='*'||!NATIONS)return;const c=document.createElement('canvas');c.width=MW;c.height=MH;const g=c.getContext('2d',{willReadFrequently:true});g.fillStyle=g.strokeStyle='#fff';g.lineWidth=8;g.lineJoin='round';
   for(const n of COUNTRY==='USA'?USA_SET:[COUNTRY])for(const poly of NATIONS.get(n)||[])for(const off of[-MW,0,MW]){g.beginPath();for(const r of poly){let pl=null,ul=0;r.forEach(([lo,la],i)=>{if(pl==null)ul=lo;else{let d=lo-pl;if(d>180)d-=360;if(d<-180)d+=360;ul+=d}pl=lo;const x=(ul+180)/360*MW+off,y=(90-la)/180*MH;i?g.lineTo(x,y):g.moveTo(x,y)});g.closePath()}g.fill('evenodd');g.stroke()}
   const d=g.getImageData(0,0,MW,MH).data;MASK=new Uint8Array(MW*MH);for(let i=0;i<MASK.length;i++)MASK[i]=d[i*4]>40?1:0}
 function refilter(){LAYERS.forEach(L=>{if(L.items.length){applyFilter(L);paintRow(L)}});$('#acty').textContent=cLabel(COUNTRY).replace(/^the /,'').replace(/^all/,'All')}
 function setCountry(c,noFly){if(c===COUNTRY)return;COUNTRY=c;try{localStorage.setItem('allglobe.country',c)}catch(e){}$('#csel').value=c;buildMask();refilter();if(SEL&&SEL.L.items&&!inC(SEL.L,SEL.it))select(null);
-  if(noFly)return;if(c==='USA')fly(38,-97,3.5);else if(c==='*')fly(25,cam.tLon,4.6);else{const polys=NATIONS?.get(c);if(polys){const r=polys.map(p=>p[0]).reduce((a,b)=>b.length>a.length?b:a);let a=90,b=-90,x0=180,x1=-180;for(const[lo,la]of r){a=Math.min(a,la);b=Math.max(b,la);x0=Math.min(x0,lo);x1=Math.max(x1,lo)}
+  if(!noFly)flyCountry(c)}
+function flyCountry(c){if(c==='USA')fly(38,-97,3.5);else if(c==='*')fly(25,cam.tLon,4.6);else{const polys=NATIONS?.get(c);if(polys){const r=polys.map(p=>p[0]).reduce((a,b)=>b.length>a.length?b:a);let a=90,b=-90,x0=180,x1=-180;for(const[lo,la]of r){a=Math.min(a,la);b=Math.max(b,la);x0=Math.min(x0,lo);x1=Math.max(x1,lo)}
     const[la,lo]=centroid(r);fly(la,lo,clamp(1.12+Math.max(b-a,(x1-x0)*Math.cos(la*D2R))/34,1.15,4))}}spinPause=performance.now()+15000}
 function homeFor(L){const home=L.scope==='US'?'USA':L.home;if(!home||COUNTRY==='*'||COUNTRY===home)return;setCountry(home);toast(`${L.name} only covers ${cLabel(home)}, so the country filter switched to ${cLabel(home)}.`)}
 function applyFilter(L){
@@ -1109,7 +1110,7 @@ if(VO.key){$('#xiKey').value=VO.key;$('#xiStat').textContent='An ElevenLabs key 
 renderAlerts();nstat();EVL.forEach(poll);
 
 /* ───────────────────────── update check ───────────────────────── */
-const BUILD='20261204050449';
+const BUILD='20261204050649';
 async function checkUpdate(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=/const BUILD\s*=\s*'([^']+)'/.exec(t);if(m&&m[1]!==BUILD)$('#bUpd').style.display='block'}catch(e){}}
 $('#bUpd').onclick=()=>{location.replace(location.pathname+'?v='+Date.now()+location.hash)};
 setInterval(checkUpdate,180e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
