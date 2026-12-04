@@ -53,7 +53,7 @@ a{color:var(--gold)}
 #q,#fq{width:100%;margin-top:10px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(10,4,18,.45);outline:0}
 #q:focus,#fq:focus{border-color:var(--orange)}
 #q::placeholder,#fq::placeholder{color:var(--mute)}
-.crow{display:flex;align-items:center;gap:10px;margin-top:10px}.crow select{flex:1;min-width:0;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(10,4,18,.45)}.crow select option{background:#2a1433}
+#csel{max-width:210px;border-radius:16px;cursor:pointer;color:var(--gold);text-overflow:ellipsis;appearance:auto}#csel option{background:#2a1433;color:var(--cream);text-transform:none;letter-spacing:0;font-family:var(--body)}
 #bUpd{display:none;background:var(--orange);color:#2a0f1c;border-color:var(--orange)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .chip{padding:6px 10px 4px;border-radius:99px;border:1px solid var(--line);font:600 10.5px/1 var(--disp);letter-spacing:.12em;text-transform:uppercase;color:var(--dim);white-space:nowrap}
@@ -164,7 +164,7 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
 }
 @media (max-width:720px){
   #top{top:10px;left:10px;right:10px;gap:6px}
-  #vitals{display:none} #bRight{margin-left:auto}
+  #vitals{display:none} #bRight{margin-left:auto} #top{flex-wrap:wrap} #csel{max-width:150px}
   #brand{padding:10px 10px 7px} #brand b{font-size:13px;letter-spacing:.16em}
   .tbtn{padding:11px 9px 8px;letter-spacing:.08em;font-size:10.5px}
   .panel{top:auto;left:10px!important;right:10px!important;width:auto;height:50vh;bottom:74px}
@@ -182,6 +182,7 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
 <div id="top">
   <div id="brand" class="glass"><b>ALL<i>GLOBE</i></b><span>Live open data</span></div>
   <button class="glass tbtn" id="bLeft" title="Show or hide the layer picker">Layers</button>
+  <select id="csel" class="glass tbtn" title="Filter everything to one country" aria-label="Country"><option value="USA">United States</option><option value="*">All countries</option></select>
   <div id="vitals" class="glass">
     <div class="vit"><small>UTC</small><strong id="vClock">--:--:--</strong></div>
     <div class="vit"><small>On globe</small><strong id="vCount">0</strong></div>
@@ -198,7 +199,6 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
   <div class="phead">
     <h2>Field guide</h2>
     <p>Switch on a source. Every one is live, public, and keyless.</p>
-    <div class="crow"><label for="csel" class="cap">Country</label><select id="csel"><option value="USA">United States</option><option value="*">All countries</option></select></div>
     <input id="q" type="search" placeholder="Search sources…  ( / )" autocomplete="off">
     <div class="chips" id="scenes"></div>
     <div class="chips" id="cats"></div>
@@ -1090,7 +1090,7 @@ if(VO.key){$('#xiKey').value=VO.key;$('#xiStat').textContent='An ElevenLabs key 
 renderAlerts();nstat();EVL.forEach(poll);
 
 /* ───────────────────────── update check ───────────────────────── */
-const BUILD='20261204045900';
+const BUILD='20261204050017';
 async function checkUpdate(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=/const BUILD\s*=\s*'([^']+)'/.exec(t);if(m&&m[1]!==BUILD)$('#bUpd').style.display='block'}catch(e){}}
 $('#bUpd').onclick=()=>{location.replace(location.pathname+'?v='+Date.now()+location.hash)};
 setInterval(checkUpdate,180e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
