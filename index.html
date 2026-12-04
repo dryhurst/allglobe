@@ -236,8 +236,7 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
     <div class="vbox">
       <span class="cap">Read-aloud voice · ElevenLabs</span>
       <p>Events are read in an ElevenLabs voice. Pick the voice below; no key or sign-in is needed. If ElevenLabs can't be reached, your device's built-in voice is used.</p>
-      <div class="r"><select id="xiVoice"><option value="">Default voice</option></select></div>
-            <div class="r"><select id="xiVoice2" aria-label="Catchphrase voice"><option value="">Catchphrase voice: none</option></select></div>
+      <div class="r"><select id="xiVoice" aria-label="Read-aloud voice"><option value="">Default voice</option></select></div>
       <p id="xiStat"></p><button class="mini" id="xiTest">Test voice</button><button class="mini" id="xiStop">Stop speaking</button>
     </div>
     <div class="vbox"><span class="cap">Recent alerts</span><div id="alog"><p>Nothing yet. New events will be listed here.</p></div></div>
@@ -1109,14 +1108,13 @@ async function elSpeak(text,voice){const r=await xi('/tts',{method:'POST',header
 async function xiConnect(){
   delete VO.key;delete VO.model;$('#xiStat').textContent='Loading voices…';
   try{const v=(await(await xi('/voices')).json()).voices;if(!v.some(x=>x.id===VO.voice))VO.voice=v[0]?.id;
-    if(!VO.v2set){const s=v.find(x=>x.name==='SLJ, MF');if(s)VO.voice2=s.id}else if(VO.voice2&&!v.some(x=>x.id===VO.voice2))VO.voice2='';
+    delete VO.v2set;VO.voice2=v.find(x=>x.name==='SLJ, MF')?.id||'';
     $('#xiVoice').innerHTML=v.map(x=>`<option value="${esc(x.id)}"${x.id===VO.voice?' selected':''}>${esc(x.name)}${x.accent?' · '+esc(x.accent):''}</option>`).join('');
-    $('#xiVoice2').innerHTML='<option value="">No catchphrase</option>'+v.map(x=>`<option value="${esc(x.id)}"${x.id===VO.voice2?' selected':''}>${esc(x.name)}</option>`).join('');
     $('#xiStat').textContent=`${v.length} ElevenLabs voices ready. Press Test voice to hear the one you picked.`}
   catch(e){$('#xiStat').textContent=`Couldn't load the ElevenLabs voices (${e.message}). Your device voice will be used.`}
   store('allglobe.voice',VO);
 }
-$('#xiVoice2').onchange=e=>{VO.voice2=e.target.value;VO.v2set=true;store('allglobe.voice',VO)};$('#xiVoice').onchange=e=>{VO.voice=e.target.value;store('allglobe.voice',VO)};
+$('#xiVoice').onchange=e=>{VO.voice=e.target.value;store('allglobe.voice',VO)};
 $('#xiTest').onclick=()=>{unlockAudio();elWarned=false;say('This is All Globe. Magnitude 4.6 earthquake, 12 kilometers north of the lookout tower.')};
 $('#xiStop').onclick=()=>{Q.length=0;try{audio.pause();speechSynthesis.cancel()}catch(e){}};
 $('#ntest').onclick=()=>{unlockAudio();const L=EVL.find(L=>watching(L)&&L.items.length);if(!L){toast(EVL.some(watching)?'Still loading that source. Try again in a few seconds.':'Tick Notify, Zoom, or Read aloud on at least one source first.');return}
@@ -1125,7 +1123,7 @@ xiConnect();
 renderAlerts();nstat();EVL.forEach(poll);
 
 /* ───────────────────────── update check ───────────────────────── */
-const BUILD='20261204052307';
+const BUILD='20261204054237';
 async function checkUpdate(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=/const BUILD\s*=\s*'([^']+)'/.exec(t);if(m&&m[1]!==BUILD)$('#bUpd').style.display='block'}catch(e){}}
 $('#bUpd').onclick=()=>{location.replace(location.pathname+'?v='+Date.now()+location.hash)};
 setInterval(checkUpdate,180e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
