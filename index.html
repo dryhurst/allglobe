@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AllGlobe: live U.S. open data on one globe</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23241240'/%3E%3Cstop offset='.6' stop-color='%23a8405a'/%3E%3Cstop offset='1' stop-color='%23ffb45e'/%3E%3C/linearGradient%3E%3CradialGradient id='g' cx='.62' cy='.36' r='.75'%3E%3Cstop offset='0' stop-color='%236fd3e8'/%3E%3Cstop offset='.55' stop-color='%231f6fa8'/%3E%3Cstop offset='1' stop-color='%23151a4a'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23s)'/%3E%3Ccircle cx='32' cy='29' r='19' fill='url(%23g)' stroke='%23ffb07a' stroke-width='1.5'/%3E%3Cpath d='M22 21c5-4 11-3 13 1s-2 6-1 10 5 5 3 9-9 3-11-2-8-13-4-18z' fill='%237bd88f'/%3E%3Cpath d='M0 52l10-7 9 5 11-8 10 7 9-6 15 8v13H0z' fill='%23532247'/%3E%3Cpath d='M0 58l9-4 3-7 3 7 8 2 3-8 3 8 9 1 3-7 3 7 9-2 3-6 3 6 5 2v7H0z' fill='%2323122f'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -42,13 +43,13 @@ a{color:var(--gold)}
 
 /* panels */
 .panel{position:fixed;z-index:4;top:74px;bottom:92px;width:332px;display:flex;flex-direction:column;overflow:hidden;transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .25s}
-#left{left:16px} #right{right:16px}
+#left{left:16px} #right,#alerts{right:16px}
 #left.shut{transform:translateX(-112%);opacity:0;pointer-events:none}
-#right.shut{transform:translateX(112%);opacity:0;pointer-events:none}
+#right.shut,#alerts.shut{transform:translateX(112%);opacity:0;pointer-events:none}
 .phead{padding:16px 16px 10px;border-bottom:1px solid var(--line)}
 .phead h2{margin:0 0 3px;font:700 17px/1.1 var(--disp);letter-spacing:.14em;text-transform:uppercase}
 .phead p{margin:0;color:var(--dim);font-size:12.5px}
-.scroll{overflow:auto;flex:1;scrollbar-width:thin;scrollbar-color:rgba(255,200,150,.25) transparent}
+.scroll{overflow:hidden auto;flex:1;scrollbar-width:thin;scrollbar-color:rgba(255,200,150,.25) transparent}
 #q,#fq{width:100%;margin-top:10px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(10,4,18,.45);outline:0}
 #q:focus,#fq:focus{border-color:var(--orange)}
 #q::placeholder,#fq::placeholder{color:var(--mute)}
@@ -114,6 +115,30 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
 .fc{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid rgba(255,214,170,.08)}
 .fc b{flex:none;width:92px;color:var(--cream)} .fc span{color:var(--dim)}
 
+/* close buttons, alerts panel, event cards */
+.x{position:absolute;z-index:3;top:9px;right:10px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:rgba(10,4,18,.45);font-size:19px;line-height:1;color:var(--dim)}
+.x:hover{color:#fff;border-color:var(--orange);background:var(--orange)}
+.phead h2,.back{padding-right:40px}
+.acard{padding:12px 16px 12px;border-bottom:1px solid rgba(255,214,170,.08)}
+.acard.all{background:rgba(255,138,61,.08)}
+.acard h4{margin:0 0 8px;display:flex;align-items:center;gap:9px;font:600 13.5px/1.2 var(--body)}
+.acard h4 small{font-weight:400;color:var(--mute);font-size:11px}
+.aline{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:12.5px;color:var(--dim)}
+.aline label{display:flex;align-items:center;gap:7px;flex:none;width:118px;cursor:pointer;color:var(--cream)}
+.aline input[type=checkbox]{width:16px;height:16px;accent-color:var(--orange);flex:none}
+.aline select,.vbox select,.vbox input{flex:1;min-width:0;padding:5px 7px;border-radius:8px;background:rgba(10,4,18,.5);border:1px solid var(--line);font-size:12px}
+.aline select option,.vbox select option{background:#2a1433}
+.aline select:disabled{opacity:.35}
+.vbox{padding:12px 16px;border-bottom:1px solid rgba(255,214,170,.08);font-size:12.5px;color:var(--dim)}
+.vbox p{margin:6px 0}
+.vbox .r{display:flex;gap:8px;margin:7px 0}
+.vbox .mini{margin:4px 8px 0 0}
+#notes{position:fixed;z-index:8;top:74px;left:50%;transform:translateX(-50%);width:min(360px,calc(100vw - 20px));display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.note{pointer-events:auto;text-align:left;padding:10px 14px;border-left:4px solid var(--orange);animation:drop .35s cubic-bezier(.2,.8,.2,1)}
+.note b{display:block;font-size:13px} .note small{color:var(--dim);display:block}
+.note em{font:600 9.5px/1 var(--disp);letter-spacing:.18em;text-transform:uppercase;color:var(--gold);font-style:normal;display:block;margin-bottom:4px}
+@keyframes drop{from{transform:translateY(-14px);opacity:0}}
+#bAlerts.live{color:var(--gold)}
 /* dock */
 #dock{position:fixed;z-index:5;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:99px;max-width:calc(100vw - 24px);overflow:auto;scrollbar-width:none}
 #dock .sep{width:1px;height:20px;background:var(--line);margin:0 4px;flex:none}
@@ -136,10 +161,10 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
 @media (max-width:720px){
   #top{top:10px;left:10px;right:10px;gap:6px}
   #vitals{display:none} #bRight{margin-left:auto}
-  #brand{padding:10px 12px 7px} #brand b{font-size:16px;letter-spacing:.22em}
-  .tbtn{padding:11px 10px 8px;letter-spacing:.12em}
+  #brand{padding:10px 10px 7px} #brand b{font-size:13px;letter-spacing:.16em}
+  .tbtn{padding:11px 9px 8px;letter-spacing:.08em;font-size:10.5px}
   .panel{top:auto;left:10px!important;right:10px!important;width:auto;height:50vh;bottom:74px}
-  #left.shut,#right.shut{transform:translateY(115%)}
+  #left.shut,#right.shut,#alerts.shut{transform:translateY(115%)}
   #dock{bottom:10px;left:10px;right:10px;transform:none;justify-content:flex-start}
   #ridges{height:16vh}
 }
@@ -159,10 +184,12 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
     <div class="vit" title="NOAA planetary K index: geomagnetic activity, 0 to 9"><small>Kp index</small><strong id="vKp">…</strong></div>
     <div class="vit" title="U.S. Treasury: total public debt outstanding"><small>U.S. debt</small><strong id="vDebt">…</strong></div>
   </div>
+  <button class="glass tbtn" id="bAlerts" title="Choose which new events notify you, zoom the globe, or get read aloud">Alerts</button>
   <button class="glass tbtn" id="bRight" title="Show or hide the dispatch feed">Dispatch</button>
 </div>
 
 <aside id="left" class="panel glass">
+  <button class="x" data-close="left" aria-label="Close field guide">×</button>
   <div class="phead">
     <h2>Field guide</h2>
     <p>Switch on a source. Every one is live, public, and keyless.</p>
@@ -174,6 +201,7 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
 </aside>
 
 <aside id="right" class="panel glass">
+  <button class="x" data-close="right" aria-label="Close dispatch">×</button>
   <div id="feedwrap">
     <div class="phead">
       <h2>Dispatch</h2>
@@ -189,6 +217,27 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
     <div class="scroll"><div id="dbody"></div></div>
   </div>
 </aside>
+
+<aside id="alerts" class="panel glass shut">
+  <button class="x" data-close="alerts" aria-label="Close alerts">×</button>
+  <div class="phead"><h2>Alerts</h2><p>Pick what happens when something new is reported. Works while this page is open.</p></div>
+  <div class="scroll">
+    <div id="arows"></div>
+    <div class="vbox">
+      <span class="cap">System notifications</span>
+      <p id="nstat"></p><button class="mini" id="nperm">Allow notifications</button><button class="mini" id="ntest">Send a test event</button>
+    </div>
+    <div class="vbox">
+      <span class="cap">Read-aloud voice · ElevenLabs</span>
+      <p>Paste your ElevenLabs API key to hear events in an ElevenLabs voice. It is saved only in this browser and sent only to ElevenLabs. Without a key, your device's built-in voice is used.</p>
+      <div class="r"><input id="xiKey" type="password" placeholder="ElevenLabs API key" autocomplete="off"><button class="mini" id="xiGo" style="margin:0">Connect</button></div>
+      <div class="r"><select id="xiVoice"><option value="">Default voice</option></select></div>
+      <p id="xiStat"></p><button class="mini" id="xiTest">Test voice</button><button class="mini" id="xiStop">Stop speaking</button>
+    </div>
+    <div class="vbox"><span class="cap">Recent alerts</span><div id="alog"><p>Nothing yet. New events will be listed here.</p></div></div>
+  </div>
+</aside>
+<div id="notes"></div>
 
 <div id="dock" class="glass">
   <button class="chip" data-fly="38,-97,3.5">Lower 48</button>
@@ -276,12 +325,12 @@ const LAYERS=[
 {id:'fires',cat:'Fire',icon:'🔥',name:'Wildfire incidents',agency:'NIFC / WFIGS',color:'#ff5a2a',every:600,replay:true,
  desc:'Active wildland fire incidents from the interagency fire system. Flames flicker and scale with acres burned.',
  look:'Flickering flames',viz:{shape:SHAPE.flame,size:[13,60]},
- url:()=>arc('https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Incident_Locations_Current/FeatureServer/0/query?where=1%3D1&outFields=IncidentName,IncidentSize,PercentContained,POOState,POOCounty,FireDiscoveryDateTime,IncidentTypeCategory,FireCause,TotalIncidentPersonnel&resultRecordCount=2000'),
+ url:()=>arc('https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/WFIGS_Incident_Locations_Current/FeatureServer/0/query?where=1%3D1&outFields=IncidentName,IncidentSize,PercentContained,POOState,POOCounty,FireDiscoveryDateTime,IncidentTypeCategory,FireCause,TotalIncidentPersonnel,UniqueFireIdentifier&resultRecordCount=2000'),
  metric:{label:'Minimum size',stops:[0,10,100,1000,10000,100000],fmt:v=>v?nf(v)+'+ acres':'All'},
  legend:[['#ff5a2a','Wildfire'],['#ffb347','Prescribed burn'],['#ff2e63','Complex']],
  fmt:it=>it.m?nf(it.m)+' ac':'new',
  parse:j=>j.features.filter(f=>f.geometry).map((f,i)=>{const p=f.properties,[lon,lat]=f.geometry.coordinates,ac=p.IncidentSize||0,k=p.IncidentTypeCategory,cat={WF:'Wildfire',RX:'Prescribed burn',CX:'Complex'}[k]||k||'Incident';
-   return{id:p.IncidentName+i,lat,lon,m:ac,sz:clamp(Math.log10(ac+1)/5.5,0,1),c:{WF:'#ff5a2a',RX:'#ffb347',CX:'#ff2e63'}[k]||'#ff5a2a',cat,t:(p.IncidentName||'Unnamed').trim(),d:`${cat} · ${(p.POOState||'').replace('US-','')} · ${ac?nf(ac)+' acres':'size not reported'}`,ts:p.FireDiscoveryDateTime,
+   return{id:p.UniqueFireIdentifier||p.IncidentName+i,lat,lon,m:ac,sz:clamp(Math.log10(ac+1)/5.5,0,1),c:{WF:'#ff5a2a',RX:'#ffb347',CX:'#ff2e63'}[k]||'#ff5a2a',cat,t:(p.IncidentName||'Unnamed').trim(),d:`${cat} · ${(p.POOState||'').replace('US-','')} · ${ac?nf(ac)+' acres':'size not reported'}`,ts:p.FireDiscoveryDateTime,
    rows:[['Type',cat],['Size',ac?nf(ac)+' acres':'Not reported'],['Contained',p.PercentContained!=null?p.PercentContained+'%':'Not reported'],['Cause',p.FireCause||'n/a'],['Personnel',p.TotalIncidentPersonnel??'n/a'],['County',p.POOCounty||'n/a'],['Discovered',dt(p.FireDiscoveryDateTime)]],raw:{pc:p.PercentContained}}}),
  more:async it=>it.raw.pc!=null?`<h4 class="cap">Containment</h4><div class="bar"><i style="width:${clamp(it.raw.pc,0,100)}%;background:#7bd88f"></i></div>${esc(it.raw.pc)}% contained`:''},
 
@@ -302,6 +351,7 @@ const LAYERS=[
  look:'Painted risk zones',viz:{shape:-1,fill:true,dash:0},
  variants:{day1:'Today (Day 1)',day2:'Tomorrow (Day 2)',day3:'Day 3'},variant:'day1',
  url:L=>`https://www.spc.noaa.gov/products/outlook/${L.variant}otlk_cat.nolyr.geojson`,
+ metric:{label:'Minimum risk',stops:[0,3,4,5,6,8],fmt:v=>({0:'All',3:'Marginal+',4:'Slight+',5:'Enhanced+',6:'Moderate+',8:'High only'}[v])},
  legend:[['#C1E9C1','Thunderstorms'],['#66A366','Marginal'],['#FFE066','Slight'],['#FFA366','Enhanced'],['#E06666','Moderate'],['#EE99EE','High']],
  fmt:it=>it.raw.label,sort:'m',
  parse:j=>j.features.map((f,i)=>{const p=f.properties,P=polys(f.geometry);if(!P.length)return null;const big=P.reduce((a,b)=>b.outer.length>a.outer.length?b:a),[lat,lon]=centroid(big.outer),c=/^#[0-9a-f]{6}$/i.test(p.fill)?p.fill:'#ffe066';
@@ -343,7 +393,7 @@ const LAYERS=[
 
 {id:'airnow',cat:'Air',icon:'☁',name:'Air quality monitors',agency:'EPA AirNow',color:'#63e06b',every:900,
  desc:'The latest hourly reading from each U.S. air monitor, blended into a soft haze in official AQI colors.',
- look:'Blended haze',viz:{shape:SHAPE.haze,size:[26,58]},
+ look:'Blended haze',viz:{shape:SHAPE.haze,size:[26,58]},opacity:true,alpha:.85,
  url:()=>arc('https://services.arcgis.com/cJ9YHowT8TU7DUyn/arcgis/rest/services/Air_Now_Monitor_Data_Public/FeatureServer/0/query?where=CountryCode%3D%27US%27%20AND%20OZONEPM_AQI_SORT%3E0&outFields=AQSID,SiteName,StateName,PM_AQI,PM25,PM25_AQI,PM10_AQI,OZONE_AQI,OZONEPM_AQI,ValidTime&orderByFields=ValidTime%20DESC&resultRecordCount=4000'),
  metric:{label:'Minimum AQI',stops:[0,51,101,151,201],fmt:v=>v?`${v}+ (${aqiName(v)})`:'All'},
  legend:[['#63e06b','Good'],['#ffe24d','Moderate'],['#ff9a3c','Sensitive groups'],['#ff4d4d','Unhealthy'],['#b06cff','Very unhealthy']],
@@ -444,7 +494,17 @@ const LAYERS=[
 ];
 const SCENES={'Hazards now':['quakes','fires','alerts','cyclones','volcanoes'],'Water':['streams','floods','tides'],'Sky and air':['aurora','iss','airnow','spc'],'Nation':['fema','spending','parks','airports','amtrak']};
 const byId=Object.fromEntries(LAYERS.map(L=>[L.id,L]));
-LAYERS.forEach(L=>Object.assign(L,{on:false,items:[],view:[],state:'idle',min:0,offCats:new Set,group:new THREE.Group}));
+LAYERS.forEach(L=>Object.assign(L,{on:false,items:[],view:[],state:'idle',min:0,offCats:new Set,group:new THREE.Group,timer:null,seen:null}));
+/* which sources produce "events", how to tell a new one, and how to say it */
+const EV={quakes:{n:'earthquake',say:it=>it.t.replace(/^M /,'Magnitude ').replace(':',' earthquake,')},
+ volcanoes:{n:'volcano alert',key:it=>it.id+it.cat,skip:it=>it.cat==='Normal',say:it=>`Volcano alert. ${it.t} is now at ${it.cat.replace(' / ',', aviation code ')}.`},
+ eonet:{n:'natural event'},fires:{n:'wildfire incident',say:it=>`New ${it.cat.toLowerCase()}: ${it.t}. ${it.d.split(' · ').slice(1).join(', ')}.`},
+ alerts:{n:'weather alert',say:it=>`${it.t}, from the National Weather Service office ${it.d.split(' · ')[0].replace('NWS ','').split('').join(' ')}.`},
+ spc:{n:'storm outlook',key:it=>it.id+it.ts,say:it=>`The Storm Prediction Center has issued a ${it.t} area.`},
+ cyclones:{n:'cyclone advisory',key:it=>it.id+it.ts,skip:it=>!it.paths,say:it=>`New advisory for ${it.t.trim()}. ${it.d.replace(' · ',', with ').replace(' kt',' knot')}.`},
+ floods:{n:'river flood',key:it=>it.id+it.cat,say:it=>`${it.t} has reached ${it.cat.toLowerCase()} flood stage.`},
+ airnow:{n:'air quality change',key:it=>it.id+it.cat,say:it=>`Air quality at ${it.t} is now ${it.cat}, with an index of ${it.m}.`},
+ fema:{n:'disaster declaration',say:it=>`New federal disaster declaration. ${it.t}. ${it.d.split(' · ').slice(0,2).join(', ')}.`}};
 
 /* ───────────────────────── renderer + globe ───────────────────────── */
 const canvas=$('#gl'),renderer=new THREE.WebGLRenderer({canvas,antialias:true});
@@ -487,7 +547,7 @@ LAYERS.forEach(L=>{L.group.visible=false;scene.add(L.group)});
 const uTime={value:0},uScale={value:1};
 const POINT_VS=`attribute float aSize;attribute vec3 aColor;attribute float aPhase;uniform float uScale;varying vec3 vC;varying float vPh;varying float vVis;
 void main(){vC=aColor;vPh=aPhase;vVis=smoothstep(0.,.07,dot(position,cameraPosition)-1.);gl_PointSize=aSize*uScale;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
-const POINT_FS=`uniform int uShape;uniform float uTime;varying vec3 vC;varying float vPh;varying float vVis;
+const POINT_FS=`uniform int uShape;uniform float uTime,uAlpha;varying vec3 vC;varying float vPh;varying float vVis;
 float S(float m){return smoothstep(0.,.1,m);}
 float tier(vec2 p,float y0,float h,float w){float k=(p.y-y0)/h;return S(min(min(k,1.-k)*h,w*(1.-k)-abs(p.x)));}
 void main(){vec2 p=gl_PointCoord*2.-1.;p.y=-p.y;float d=length(p),t=uTime+vPh,a=0.;vec3 col=vC;
@@ -507,8 +567,8 @@ void main(){vec2 p=gl_PointCoord*2.-1.;p.y=-p.y;float d=length(p),t=uTime+vPh,a=
  else if(uShape==12){float f=min(.13-abs(p.x),.85-abs(p.y));float wg=min(.15-abs(p.y-.05+abs(p.x)*.45),.85-abs(p.x));float tl=min(.1-abs(p.y+.68+abs(p.x)*.4),.36-abs(p.x));a=S(max(f,max(wg,tl)));}
  else if(uShape==13){float an=atan(p.y,p.x);float sw=pow(fract((an-t*2.2)/6.2832),5.);a=smoothstep(.08,0.,abs(d-.85))*.8+sw*step(d,.85)*.85+S(.1-d);}
  else if(uShape==14){a=max(max(tier(p,-.5,.62,.68),tier(p,-.12,.56,.52)),tier(p,.24,.62,.38));a=max(a,S(min(.09-abs(p.x),min(p.y+.9,-.45-p.y))));col=mix(vC*.8,vC*1.15,p.y*.5+.5);}
- a*=vVis;if(a<.012)discard;gl_FragColor=vec4(col,min(a,1.));}`;
-const pointMat=shape=>new THREE.ShaderMaterial({uniforms:{uShape:{value:shape},uTime,uScale},vertexShader:POINT_VS,fragmentShader:POINT_FS,transparent:true,depthTest:false,depthWrite:false});
+ a*=vVis;if(a<.012)discard;gl_FragColor=vec4(col,min(a,1.)*uAlpha);}`;
+const pointMat=shape=>new THREE.ShaderMaterial({uniforms:{uShape:{value:shape},uTime,uScale,uAlpha:{value:1}},vertexShader:POINT_VS,fragmentShader:POINT_FS,transparent:true,depthTest:false,depthWrite:false});
 const lineMat=(dash,speed,o={})=>new THREE.ShaderMaterial({uniforms:{uTime,uDash:{value:dash||0},uSpeed:{value:speed||0},uShim:{value:o.shimmer?1:0},uFace:{value:o.face===false?0:1}},transparent:true,depthTest:!!o.depth,depthWrite:false,blending:o.additive?THREE.AdditiveBlending:THREE.NormalBlending,
  vertexShader:`attribute vec4 aColor;attribute float aDist;uniform float uFace;varying vec4 vC;varying float vD;varying float vVis;void main(){vC=aColor;vD=aDist;vVis=mix(1.,smoothstep(0.,.05,dot(position,cameraPosition)-1.),uFace);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`uniform float uTime,uDash,uSpeed,uShim;varying vec4 vC;varying float vD;varying float vVis;void main(){float a=vC.a*vVis;if(vD<0.){gl_FragColor=vec4(vC.rgb,a);return;}
@@ -531,7 +591,7 @@ function build(L){
   if(z.shape>=0&&V.length){const n=V.length,pos=new Float32Array(n*3),c=new Float32Array(n*3),s=new Float32Array(n),ph=new Float32Array(n);
     V.forEach((it,i)=>{pos.set([it.p.x,it.p.y,it.p.z],i*3);col.set(it.c||L.color);c.set([col.r,col.g,col.b],i*3);it.px=lerp(z.size[0],z.size[1],it.sz??.5);s[i]=it.px;ph[i]=(i*2.399)%6.283});
     const g=new THREE.BufferGeometry;g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('aColor',new THREE.BufferAttribute(c,3));g.setAttribute('aSize',new THREE.BufferAttribute(s,1));g.setAttribute('aPhase',new THREE.BufferAttribute(ph,1));
-    const m=new THREE.Points(g,L.pm||(L.pm=pointMat(z.shape)));m.frustumCulled=false;m.renderOrder=3;G.add(m)}
+    const m=new THREE.Points(g,L.pm||(L.pm=pointMat(z.shape)));L.pm.uniforms.uAlpha.value=L.alpha??1;m.frustumCulled=false;m.renderOrder=3;G.add(m)}
   // outlines, tracks, trails
   const lp=[],lc=[],ld=[];
   for(const it of V)if(it.paths)for(const P of it.paths){const vs=pathVerts(P.c,P.r||1.002);col.set(P.color||it.c||L.color);let dist=0;
@@ -562,18 +622,21 @@ async function load(L,quiet){
   if(L.loading)return;L.loading=true;if(!quiet){L.state='loading';paintRow(L)}
   try{const items=L.load?await L.load(L):L.parse(await J(L.url(L)));
     L.items=items.filter(it=>isFinite(it.lat)&&isFinite(it.lon));L.state='ok';L.at=Date.now();L.err=null;
-    applyFilter(L);paintRow(L,true);
+    L.items.forEach(it=>it.p=ll2v(it.lat,it.lon,1.004+(it.alt||0)));
+    applyFilter(L);
+    const E=EV[L.id];if(E){const first=!L.seen,fresh=[];if(first)L.seen=new Set;for(const it of L.items){if(E.skip&&E.skip(it))continue;const k=E.key?E.key(it):it.id;if(!L.seen.has(k)){L.seen.add(k);if(!first)fresh.push(it)}}if(fresh.length)onEvents(L,fresh)}paintRow(L,true);
     if(SEL&&SEL.L===L){const it=L.view.find(i=>i.id===SEL.it.id);if(it){SEL.it=it;if(L.id==='iss')renderDetail(true)}}
   }catch(e){L.state='err';L.err=e.message;console.warn(L.id,e)}
   L.loading=false;paintRow(L,true);
 }
 function setOn(L,on,noFocus){
-  if(L.on===on)return;L.on=on;L.group.visible=on;
-  clearInterval(L.timer);
-  if(on){load(L);L.timer=setInterval(()=>{if(!document.hidden)load(L,true)},L.every*1e3);if(!noFocus)FOCUS=L.id}
+  if(L.on===on)return;L.on=on;L.group.visible=on;poll(L);
+  if(on){if(!noFocus)FOCUS=L.id}
   else{if(SEL&&SEL.L===L)select(null);if(FOCUS===L.id)FOCUS=LAYERS.find(x=>x.on)?.id||null}
   paintRow(L);renderTabs();renderFeed();updateCount();saveState();
 }
+const watching=L=>{const c=CFG[L.id];return!!(EV[L.id]&&c&&(c.notify||c.zoom||c.speak))};
+function poll(L){const need=L.on||watching(L);if(need&&!L.timer){load(L);L.timer=setInterval(()=>load(L,true),L.every*1e3)}else if(!need&&L.timer){clearInterval(L.timer);L.timer=null}}
 const updateCount=()=>{$('#vCount').textContent=nf(LAYERS.reduce((n,L)=>n+(L.on?L.view.length:0),0))};
 
 /* ───────────────────────── UI: field guide ───────────────────────── */
@@ -587,6 +650,7 @@ function renderGuide(){
     <div class="lbody"><p>${esc(L.desc)}</p><span class="cap">Drawn as: ${esc(L.look)}</span>
      ${L.variants?`<label>Time window</label><select data-var>${Object.entries(L.variants).map(([k,v])=>`<option value="${k}"${k===L.variant?' selected':''}>${esc(v)}</option>`).join('')}</select>`:''}
      ${L.metric?`<label>${esc(L.metric.label)}: <span data-mv>${esc(L.metric.fmt(L.metric.stops[0]))}</span></label><input type="range" min="0" max="${L.metric.stops.length-1}" value="0" step="1" data-min>`:''}
+     ${L.opacity?`<label>Opacity: <span data-ov>${Math.round((L.alpha??1)*100)}%</span></label><input type="range" min="5" max="100" value="${Math.round((L.alpha??1)*100)}" step="5" data-op>`:''}
      <div data-cats></div>
      ${L.legend?`<div class="leg">${L.legend.map(([c,t])=>`<span><i style="background:${c}"></i>${esc(t)}</span>`).join('')}</div>`:''}
      ${L.replay?`<button class="mini" data-replay>▶ Replay timeline</button>`:''}<button class="mini" data-refresh>Refresh</button>
@@ -612,7 +676,8 @@ $('#layers').addEventListener('click',e=>{const row=e.target.closest('.lay');if(
   if(e.target.closest('.lrow')){row.classList.toggle('open');if(L.on){FOCUS=L.id;renderTabs();renderFeed()}}});
 $('#layers').addEventListener('input',e=>{const row=e.target.closest('.lay');if(!row)return;const L=byId[row.dataset.id];
   if(e.target.matches('[data-min]')){L.min=+e.target.value;row.querySelector('[data-mv]').textContent=L.metric.fmt(L.metric.stops[L.min]);applyFilter(L);paintRow(L)}
-  if(e.target.matches('[data-var]')){L.variant=e.target.value;if(L.on)load(L);else setOn(L,true)}});
+  if(e.target.matches('[data-op]')){L.alpha=+e.target.value/100;row.querySelector('[data-ov]').textContent=e.target.value+'%';if(L.pm)L.pm.uniforms.uAlpha.value=L.alpha}
+  if(e.target.matches('[data-var]')){L.variant=e.target.value;L.seen=null;if(L.on)load(L);else setOn(L,true)}});
 function replay(L,btn){
   if(!L.on)setOn(L,true);cancelAnimationFrame(L.raf);const ts=L.items.map(i=>i.ts).filter(Boolean);if(ts.length<2){toast('Nothing to replay yet. Try again once it loads.');return}
   const a=Math.min(...ts),b=Math.max(...ts),t0=performance.now(),dur=12000;let last=0;
@@ -661,12 +726,12 @@ function renderDetail(keepMore){
 function select(L,it,doFly){
   detTok++;
   if(!L||!it){SEL=null;$('#right').classList.remove('det');$('#ret').style.display='none';saveState();return}
-  SEL={L,it};$('#right').classList.remove('shut');if(small())$('#left').classList.add('shut');$('#right').classList.add('det');renderDetail();
+  SEL={L,it};panel('right',true);$('#right').classList.add('det');renderDetail();
   if(doFly)fly(it.lat,it.lon,Math.min(cam.tDist,2.3));spinPause=1e9;saveState();
 }
 async function fieldReport(lat,lon){
   detTok++;SEL={L:{name:'Field report',color:'#ffc66b',id:'_pt'},it:{t:'Field report',d:'A point you picked on the globe',lat,lon,c:'#ffc66b',rows:[],p:ll2v(lat,lon,1.004)}};
-  $('#right').classList.remove('shut');if(small())$('#left').classList.add('shut');$('#right').classList.add('det');const tok=detTok;
+  panel('right',true);$('#right').classList.add('det');const tok=detTok;
   $('#dbody').innerHTML=`<span class="tag" style="background:#ffc66b">Field report</span><h3>${Math.abs(lat).toFixed(2)}°${lat<0?'S':'N'}, ${Math.abs(lon).toFixed(2)}°${lon<0?'W':'E'}</h3><div class="sub">Click any marker for its record, or any spot in the U.S. for the forecast.</div><div class="more" id="dmore">Asking the National Weather Service…</div>`;
   const h=await forecastHTML(lat,lon);if(tok===detTok&&$('#dmore'))$('#dmore').innerHTML=h;
 }
@@ -675,7 +740,7 @@ let toastT;const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='
 /* ───────────────────────── camera + interaction ───────────────────────── */
 const cam={lat:30,lon:-60,dist:6,tLat:38,tLon:-97,tDist:3.5};let spin=true,spinPause=0,sunLive=false,W=1,H=1;
 function fly(lat,lon,dist){cam.tLat=lat;let d=((lon-cam.tLon)%360+540)%360-180;cam.tLon+=d;if(dist)cam.tDist=dist}
-const small=()=>innerWidth<=720;let sheet=false;const sheetOpen=()=>small()&&!($('#left').classList.contains('shut')&&$('#right').classList.contains('shut'));
+const small=()=>innerWidth<=720;let sheet=false;const sheetOpen=()=>small()&&!['left','right','alerts'].every(i=>$('#'+i).classList.contains('shut'));
 function resize(){W=innerWidth;H=innerHeight;renderer.setSize(W,H,false);camera.aspect=W/H;camera.fov=W/H<1.15?2*Math.atan(Math.tan(20*D2R)*1.15/(W/H))/D2R:40;sheet=sheetOpen();camera.setViewOffset(W,H,0,H*(sheet?.2:.045),W,H);camera.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
 const ptrs=new Map;let dragged=0,pinch=0,mouse=null,hover=null;
@@ -707,8 +772,77 @@ let baseLive=false;
 $('#bBase').onclick=e=>{baseLive=!baseLive;e.target.textContent=baseLive?'Today from orbit':'Blue Marble';e.target.classList.toggle('on',baseLive);
   if(baseLive&&!U.tLive.value){const d=new Date(Date.now()-864e5).toISOString().slice(0,10);toast(`Fetching NASA's ${d} satellite mosaic…`);
     U.tLive.value=TL.load(`https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=VIIRS_NOAA20_CorrectedReflectance_TrueColor&STYLES=&FORMAT=image/jpeg&WIDTH=4096&HEIGHT=2048&CRS=EPSG:4326&BBOX=-90,-180,90,180&TIME=${d}`,()=>toast(`Showing Earth as NOAA-20 saw it on ${d}.`),undefined,()=>{toast("NASA's imagery server didn't answer. Staying on Blue Marble.");baseLive=false;U.tLive.value=null;e.target.textContent='Blue Marble';e.target.classList.remove('on')})}};
-const tog=(a,b)=>{$(a).classList.toggle('shut');if(small())$(b).classList.add('shut')};$('#bLeft').onclick=()=>tog('#left','#right');$('#bRight').onclick=()=>tog('#right','#left');
+function panel(id,open){const el=$('#'+id);if(open==null)open=el.classList.contains('shut');el.classList.toggle('shut',!open);
+  if(open)['left','right','alerts'].forEach(o=>{if(o!==id&&(small()||(o!=='left'&&id!=='left')))$('#'+o).classList.add('shut')})}
+$('#bLeft').onclick=()=>panel('left');$('#bRight').onclick=()=>panel('right');$('#bAlerts').onclick=()=>panel('alerts');
+document.addEventListener('click',e=>{const x=e.target.closest('[data-close]');if(x)panel(x.dataset.close,false)});
 addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$('#left').classList.remove('shut');$('#q').focus()}if(e.key==='Escape'){select(null);document.activeElement.blur()}});
+
+/* ───────────────────────── alerts: notify, zoom, read aloud ───────────────────────── */
+const store=(k,v)=>{try{v===undefined?0:localStorage.setItem(k,JSON.stringify(v));return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const CFG=store('allglobe.alerts')||{},VO=store('allglobe.voice')||{},LOG=[],ACTS=[['notify','nMin','Notify me'],['zoom','zMin','Zoom to it'],['speak','sMin','Read it aloud']];
+const EVL=LAYERS.filter(L=>EV[L.id]);
+function renderAlerts(){
+  const line=(L,[k,lv,label])=>{const c=CFG[L.id]||{};return`<div class="aline"><label><input type="checkbox" data-k="${k}"${c[k]?' checked':''}>${label}</label>${L.metric?`<select data-lv="${lv}"${c[k]?'':' disabled'} aria-label="${label}: minimum intensity">${L.metric.stops.map((s,i)=>`<option value="${i}"${(c[lv]||0)===i?' selected':''}>${esc(L.metric.fmt(s))}</option>`).join('')}</select>`:'<span>every new one</span>'}</div>`};
+  $('#arows').innerHTML=`<div class="acard all" data-id="*"><h4>All events <small>switches every source below</small></h4>${ACTS.map(([k,,label])=>`<div class="aline"><label><input type="checkbox" data-k="${k}"${EVL.every(L=>CFG[L.id]?.[k])?' checked':''}>${label}</label><span>for everything</span></div>`).join('')}</div>`+
+   EVL.map(L=>`<div class="acard" data-id="${L.id}"><h4><span class="glyph" style="color:${L.color}">${L.icon}</span><span>${esc(L.name)}<br><small>${esc(L.agency)} · checked every ${L.every<120?L.every+' s':Math.round(L.every/60)+' min'}</small></span></h4>${ACTS.map(a=>line(L,a)).join('')}</div>`).join('');
+  $('#bAlerts').classList.toggle('live',EVL.some(watching));
+}
+$('#arows').addEventListener('change',e=>{const card=e.target.closest('.acard');if(!card)return;const ids=card.dataset.id==='*'?EVL.map(L=>L.id):[card.dataset.id];
+  for(const id of ids){const c=CFG[id]=CFG[id]||{};if(e.target.dataset.k)c[e.target.dataset.k]=e.target.checked;if(e.target.dataset.lv)c[e.target.dataset.lv]=+e.target.value;poll(byId[id])}
+  if(e.target.dataset.k==='speak'&&e.target.checked)unlockAudio();
+  if(e.target.dataset.k==='notify'&&e.target.checked&&'Notification'in window&&Notification.permission==='default')askPerm();
+  store('allglobe.alerts',CFG);renderAlerts()});
+function nstat(){const ok='Notification'in window,p=ok?Notification.permission:'';$('#nstat').textContent=!ok?"This browser doesn't offer system notifications here, so alerts appear inside the page. On iPhone, add this page to your Home Screen first.":p==='granted'?'System notifications are allowed. Alerts also appear inside the page.':p==='denied'?'System notifications are blocked in your browser settings. Alerts still appear inside the page.':'Alerts appear inside the page. Allow system notifications to also see them when this tab is in the background.';$('#nperm').style.display=ok&&p==='default'?'':'none'}
+async function askPerm(){try{await Notification.requestPermission()}catch(e){}nstat()}
+$('#nperm').onclick=askPerm;
+try{navigator.serviceWorker?.register('sw.js').catch(()=>{})}catch(e){}
+async function sysNotify(title,body,tag){if(!('Notification'in window)||Notification.permission!=='granted')return;
+  try{const n=new Notification(title,{body,tag});n.onclick=()=>{window.focus();n.close()}}catch(e){try{const r=await navigator.serviceWorker.getRegistration();r&&r.showNotification(title,{body,tag})}catch(_){}}}
+function note(L,it,title){
+  LOG.unshift({L,it,title,at:Date.now()});LOG.length=Math.min(LOG.length,60);renderLog();
+  const b=document.createElement('button');b.className='note glass';b.style.borderLeftColor=it?.c||L.color;b.innerHTML=`<em>New ${esc(EV[L.id].n)}</em><b>${esc(title)}</b><small>${esc(it?.d||'')}</small>`;
+  b.onclick=()=>{b.remove();if(it)showEvent(L,it)};$('#notes').prepend(b);while($('#notes').children.length>4)$('#notes').lastChild.remove();setTimeout(()=>b.remove(),12000);
+  sysNotify(`New ${EV[L.id].n}`,title+(it?.d?'\n'+it.d:''),L.id+(it?.id||''));
+}
+function renderLog(){$('#alog').innerHTML=LOG.length?LOG.map((e,i)=>`<button class="fitem" data-i="${i}" style="padding-left:0;padding-right:0"><i style="background:${e.it?.c||e.L.color}"></i><div><b>${esc(e.title)}</b><small>${esc(e.L.name)} · ${esc(ago(e.at))}</small></div></button>`).join(''):'<p>Nothing yet. New events will be listed here.</p>'}
+$('#alog').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){const x=LOG[+b.dataset.i];if(x.it)showEvent(x.L,x.it)}});
+function showEvent(L,it){if(!L.on)setOn(L,true);FOCUS=L.id;renderTabs();renderFeed();select(L,it,true)}
+function onEvents(L,fresh,force){
+  const c=CFG[L.id];if(!c)return;const lvl=k=>L.metric?L.metric.stops[c[k]||0]:-Infinity,ok=(it,k,lv)=>c[k]&&(force||it.m>=lvl(lv));
+  fresh=[...fresh].sort((a,b)=>b.m-a.m);const told=fresh.filter(it=>ok(it,'notify','nMin'));
+  told.slice(0,3).forEach(it=>note(L,it,it.t));if(told.length>3)note(L,null,`${told.length-3} more new ${L.name.toLowerCase()}`);
+  const z=fresh.find(it=>ok(it,'zoom','zMin')),sp=fresh.filter(it=>ok(it,'speak','sMin')).slice(0,2);
+  sp.forEach(it=>say(speakable(EV[L.id].say?EV[L.id].say(it):`New ${EV[L.id].n}: ${it.t}. ${(it.d||'').replace(/ · /g,'. ')}`),it===z?()=>showEvent(L,it):null));
+  if(z&&!sp.includes(z))showEvent(L,z);
+}
+const COMPASS={N:'north',S:'south',E:'east',W:'west',NE:'northeast',NW:'northwest',SE:'southeast',SW:'southwest',NNE:'north-northeast',ENE:'east-northeast',ESE:'east-southeast',SSE:'south-southeast',SSW:'south-southwest',WSW:'west-southwest',WNW:'west-northwest',NNW:'north-northwest'};
+const speakable=s=>s.replace(/\bkm\b/g,'kilometers').replace(/\bmi\b/g,'miles').replace(/\b([NSEW]{1,3}) of\b/g,(m,d)=>(COMPASS[d]||d)+' of').replace(/\s+/g,' ').trim();
+/* speech queue: ElevenLabs when a key is saved, otherwise the device voice */
+const audio=new Audio,Q=[];let talking=false,elWarned=false;
+const unlockAudio=()=>{try{audio.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';audio.play().catch(()=>{})}catch(e){}};
+function say(text,onStart){Q.push({text,onStart});if(Q.length>5)Q.splice(0,Q.length-5);if(!talking)pump()}
+async function pump(){talking=true;while(Q.length){const{text,onStart}=Q.shift();try{onStart&&onStart()}catch(e){}
+    try{if(VO.key)await elSpeak(text);else await devSpeak(text)}catch(e){if(VO.key&&!elWarned){elWarned=true;toast(`ElevenLabs couldn't speak (${e.message}). Using your device voice instead.`);$('#xiStat').textContent='Last ElevenLabs error: '+e.message}try{await devSpeak(text)}catch(_){}}}
+  talking=false}
+const devSpeak=text=>new Promise(res=>{if(!('speechSynthesis'in window))return res();const u=new SpeechSynthesisUtterance(text);u.rate=1;u.onend=u.onerror=()=>res();speechSynthesis.speak(u);setTimeout(res,45000)});
+async function xi(path,opt={}){const r=await fetch('https://api.elevenlabs.io'+path,{...opt,headers:{'xi-api-key':VO.key,...(opt.headers||{})}});if(!r.ok){let m='HTTP '+r.status;try{const j=await r.json();m=j.detail?.message||j.detail||m}catch(e){}throw new Error(typeof m==='string'?m:'HTTP '+r.status)}return r}
+async function elSpeak(text){const r=await xi(`/v1/text-to-speech/${encodeURIComponent(VO.voice||'21m00Tcm4TlvDq8ikWAM')}?output_format=mp3_44100_128`,{method:'POST',headers:{'Content-Type':'application/json',Accept:'audio/mpeg'},body:JSON.stringify({text,model_id:VO.model||'eleven_flash_v2_5'})});
+  const url=URL.createObjectURL(await r.blob());try{await new Promise((res,rej)=>{audio.onended=res;audio.onerror=()=>rej(new Error('audio playback failed'));audio.src=url;audio.play().catch(rej);setTimeout(res,60000)})}finally{URL.revokeObjectURL(url)}}
+async function xiConnect(){
+  VO.key=$('#xiKey').value.trim();elWarned=false;if(!VO.key){delete VO.voice;store('allglobe.voice',VO);$('#xiStat').textContent='No key saved. Using your device voice.';return}
+  $('#xiStat').textContent='Connecting to ElevenLabs…';let msg=[];
+  try{const j=await(await xi('/v1/voices')).json();$('#xiVoice').innerHTML=j.voices.map(v=>`<option value="${esc(v.voice_id)}"${v.voice_id===VO.voice?' selected':''}>${esc(v.name)}${v.labels?.accent?' · '+esc(v.labels.accent):''}</option>`).join('');VO.voice=$('#xiVoice').value;msg.push(`${j.voices.length} voices loaded`)}catch(e){msg.push(`couldn't list voices (${e.message}), so the default voice will be used`)}
+  try{const m=(await(await xi('/v1/models')).json()).filter(x=>x.can_do_text_to_speech!==false),pick=m.find(x=>/flash/.test(x.model_id))||m.find(x=>/turbo/.test(x.model_id))||m[0];if(pick){VO.model=pick.model_id;msg.push('model '+pick.model_id)}}catch(e){}
+  store('allglobe.voice',VO);$('#xiStat').textContent='Key saved in this browser: '+msg.join(', ')+'. Press Test voice to confirm it speaks.';
+}
+$('#xiGo').onclick=xiConnect;$('#xiVoice').onchange=e=>{VO.voice=e.target.value;store('allglobe.voice',VO)};
+$('#xiTest').onclick=()=>{unlockAudio();elWarned=false;say('This is All Globe. Magnitude 4.6 earthquake, 12 kilometers north of the lookout tower.')};
+$('#xiStop').onclick=()=>{Q.length=0;try{audio.pause();speechSynthesis.cancel()}catch(e){}};
+$('#ntest').onclick=()=>{unlockAudio();const L=EVL.find(L=>watching(L)&&L.items.length);if(!L){toast(EVL.some(watching)?'Still loading that source. Try again in a few seconds.':'Tick Notify, Zoom, or Read aloud on at least one source first.');return}
+  onEvents(L,[[...L.items].sort((a,b)=>b.m-a.m)[0]],true)};
+if(VO.key){$('#xiKey').value=VO.key;$('#xiStat').textContent='An ElevenLabs key is saved in this browser.';if(VO.voice)$('#xiVoice').innerHTML=`<option value="${esc(VO.voice)}">Saved voice</option>`}
+renderAlerts();nstat();EVL.forEach(poll);
 
 /* ───────────────────────── vitals ───────────────────────── */
 async function vitals(){
@@ -737,6 +871,8 @@ function boot(){
   const ids=on==null?SCENES['Hazards now']:on.split(',').filter(i=>byId[i]);ids.forEach(i=>setOn(byId[i],true,true));FOCUS=ids[0]||null;
   if(h.get('sun')==='live')$('#bSun').click();
   if(h.get('at')){const[a,o,d]=h.get('at').split(',').map(Number);if(isFinite(a)&&isFinite(o)){cam.tLat=cam.lat=a;cam.tLon=cam.lon=o;cam.tDist=cam.dist=d||3;spin=false;$('#bSpin').classList.remove('on')}}
+  if(h.get('alerts')){h.get('alerts').split(',').forEach(i=>{if(EV[i])CFG[i]={notify:true,zoom:true,speak:true}});renderAlerts();EVL.forEach(poll)}
+  if(h.get('panel')==='alerts')panel('alerts',true);if(h.get('testev'))setTimeout(()=>$('#ntest').click(),+h.get('testev'));
   if(h.get('open'))h.get('open').split(',').forEach(i=>$('#L_'+i)?.classList.add('open'));
   if(h.get('sel')){const[id,n]=h.get('sel').split(':'),L=byId[id];if(L){const t=setInterval(()=>{if(L.view.length){clearInterval(t);const key=L.sort&&SORT==='m'?L.sort:SORT;const it=[...L.view].sort((x,y)=>key==='ts'?(y.ts||0)-(x.ts||0):y.m-x.m)[+n||0];FOCUS=id;renderTabs();renderFeed();select(L,it,true)}},400)}}
   booted=true;renderTabs();renderFeed();
