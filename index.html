@@ -292,7 +292,7 @@ const centroid=ring=>{const v=new THREE.Vector3();for(const[lo,la]of ring)v.add(
 /* ───────────────────────── sources ─────────────────────────
    Each source: one keyless, CORS-open endpoint and its own visual language.
    item = {id,lat,lon,m (metric),sz 0..1,c color,t title,d subtitle,ts,cat,url,rows,alt,paths,fill,raw} */
-const SHAPE={disc:0,ripple:1,volcano:2,flame:3,diamond:4,spiral:5,drop:6,breath:7,haze:8,star:9,stamp:10,plus:11,plane:12,sweep:13,pine:14,hex:15,cross:16,chevron:17,sun:18,rocket:19,bolt:20,wave:21,sqripple:22,aster:23,bars:24,ember:25,capsule:26,donut:27,hollow:28};
+const SHAPE={disc:0,ripple:1,volcano:2,flame:3,diamond:4,spiral:5,drop:6,breath:7,haze:8,star:9,stamp:10,plus:11,plane:12,sweep:13,pine:14,hex:15,cross:16,chevron:17,sun:18,rocket:19,bolt:20,wave:21,sqripple:22,aster:23,bars:24,ember:25,capsule:26,donut:27,hollow:28,clash:29,tally:30};
 const quakeCol=m=>ramp(m,[[0,'#ffe9a8'],[3,'#ffc24d'],[4.5,'#ff8433'],[6,'#ff2e63']]);
 const aqiCol=a=>ramp(a,[[0,'#63e06b'],[51,'#ffe24d'],[101,'#ff9a3c'],[151,'#ff4d4d'],[201,'#b06cff'],[301,'#a0304f']]);
 const aqiName=a=>ramp(a,[[0,'Good'],[51,'Moderate'],[101,'Unhealthy for sensitive groups'],[151,'Unhealthy'],[201,'Very unhealthy'],[301,'Hazardous']]);
@@ -630,6 +630,24 @@ const LAYERS=[
   const m={'Advice':1,'Watch and Act':2,'Emergency Warning':3}[p.category]||0,c=['#b9c2d0','#ffe27a','#ff9a3c','#ff3b5c'][m],P=polys(g),ts=Date.parse(p.pubDate);
   return{id:p.guid||p.title,lat,lon,m,sz:.15+m/3.6,c,cat:p.category==='Not Applicable'?'Other incident':p.category,t:p.title,d:`${F.STATUS||''} · ${F.SIZE||''} · ${F['COUNCIL AREA']||''}`,ts,url:p.link,paths:P.slice(0,6).map(q=>({c:thin(q.outer,200),color:c})),
   rows:[['Alert level',F['ALERT LEVEL']||p.category],['Status',F.STATUS],['Type',F.TYPE],['Size',F.SIZE],['Location',F.LOCATION],['Council area',F['COUNCIL AREA']],['Agency',F['RESPONSIBLE AGENCY']],['Updated',F.UPDATED]],raw:{size:F.SIZE}}}).filter(Boolean)},
+{id:'uafront',cat:'World',icon:'⚔',name:'Ukraine front line',agency:'DeepStateMap (volunteer project)',color:'#e0483a',every:1800,home:'Ukraine',homeOnly:true,
+ desc:'The current map of the war in Ukraine from the volunteer DeepStateMap project: occupied territory, liberated territory, contested ground, and the reported directions of attack. It is an independent Ukrainian assessment, not an official or neutral source.',
+ look:'Painted territory and clash marks',viz:{shape:SHAPE.clash,size:[16,24],fill:true,dash:0},
+ url:()=>'https://deepstatemap.live/api/history/last',
+ legend:[['#c0392b','Occupied'],['#7a1f4d','Occupied since 2014'],['#2e9e5b','Liberated'],['#bcaaa4','Contested or unknown'],['#ff5a2a','Direction of attack']],fmt:it=>it.cat,
+ parse:j=>{const upd=j.id?j.id*1000:0;return j.map.features.map((f,i)=>{const raw=String(f.properties.name||''),key=raw.split('///').pop().trim(),en=(raw.split('///')[1]||raw).replace(/\s+/g,' ').trim();
+  if(f.geometry.type==='Point'){if(!/status\.at/.test(key)&&!/Direction of attack/i.test(en))return null;const[lon,lat]=f.geometry.coordinates;return{id:'a'+i,lat,lon,m:0,sz:.5,c:'#ff5a2a',cat:'Direction of attack',t:'Reported direction of attack',d:'Russian offensive axis, per DeepStateMap',ts:upd,url:'https://deepstatemap.live/en',rows:[['Map updated',dt(upd)]]}}
+  const k=/status\.occupied/.test(key)?['Occupied','#c0392b']:/status\.dismissed/.test(key)?['Liberated','#2e9e5b']:/status\.unknown/.test(key)?['Contested or unknown','#bcaaa4']:/territories\.(crimea|ordlo)/.test(key)?['Occupied since 2014','#7a1f4d']:null;if(!k)return null;
+  const P=polys(f.geometry).map(q=>({outer:q.outer.map(c=>[c[0],c[1]]),holes:q.holes.map(r=>r.map(c=>[c[0],c[1]]))}));if(!P.length)return null;const[lat,lon]=centroid(P[0].outer);
+  return{id:'p'+i,lat,lon,m:0,sz:0,noPoint:true,c:k[1],cat:k[0],t:en||k[0],d:`${k[0]} · map updated ${ago(upd)}`,ts:upd,fill:P,paths:P.map(q=>({c:q.outer,color:k[1]})),url:'https://deepstatemap.live/en',rows:[['Status',k[0]],['Map updated',dt(upd)],['Source','DeepStateMap volunteer analysts']]}}).filter(Boolean)}},
+
+{id:'ualoss',cat:'World',icon:'卌',name:'Ukraine war: reported Russian losses',agency:'General Staff of Ukraine, via russianwarship.rip',color:'#ffd166',every:3600,home:'Ukraine',homeOnly:true,
+ desc:'The daily tally of Russian losses published by Ukraine\'s General Staff. These are one side\'s claims and are not independently verified.',
+ look:'Tally marker over Kyiv',viz:{shape:SHAPE.tally,size:[40,40],spike:'beacon'},
+ url:()=>'https://russianwarship.rip/api/v2/statistics/latest',fmt:it=>'Day '+it.m,
+ parse:j=>{const d=j.data,s=d.stats,inc=d.increase||{},N={personnel_units:'Personnel',tanks:'Tanks',armoured_fighting_vehicles:'Armoured vehicles',artillery_systems:'Artillery systems',mlrs:'Rocket launchers',aa_warfare_systems:'Air defence systems',planes:'Aircraft',helicopters:'Helicopters',uav_systems:'Drones',cruise_missiles:'Cruise missiles',warships_cutters:'Ships and boats',submarines:'Submarines',vehicles_fuel_tanks:'Vehicles and fuel tanks',special_military_equip:'Special equipment'};
+  return[{id:'ualoss',lat:50.45,lon:30.52,alt:.03,m:d.day,sz:1,c:'#ffd166',t:`Day ${nf(d.day)} of the full-scale invasion`,d:`Claimed Russian losses as of ${d.date}`,ts:Date.parse(d.date),url:d.resource,
+   rows:[...Object.entries(N).filter(([k])=>s[k]!=null).map(([k,n])=>[n,`${nf(s[k])}${inc[k]?` (+${nf(inc[k])} in the past day)`:''}`]),['Source','Ukraine General Staff claim, unverified']]}]}},
 ];
 ['volcanoes','fires','alerts','spc','airnow','streams','floods','tides','fema','spending','parks','airports','amtrak','radar'].forEach(i=>LAYERS.find(L=>L.id===i).scope='US');
 ['aurora','iss'].forEach(i=>LAYERS.find(L=>L.id===i).scope='any');
@@ -783,6 +801,8 @@ void main(){vec2 p=gl_PointCoord*2.-1.;p.y=-p.y;float d=length(p),t=uTime+vPh,a=
  else if(uShape==26){float sd=length(max(abs(p)-vec2(0.,.52),0.))-.3;a=smoothstep(.09,0.,abs(sd))+S(-sd-.07)*step(p.y,.15*sin(t*2.));}
  else if(uShape==27){a=smoothstep(.26,0.,abs(d-.55))*.85;}
  else if(uShape==28){float e=min(p.y+.7,(.75-p.y)*.62-abs(p.x));a=S(e)*(1.-S(e-.17))+S(.12-length(p-vec2(0.,-.25)))*(.6+.4*sin(t*3.));}
+ else if(uShape==29){a=max(S(.14-abs(p.x-p.y)*.707),S(.14-abs(p.x+p.y)*.707))*step(d,.92)*(.65+.35*sin(t*4.))+smoothstep(.07,0.,abs(d-.92*fract(t*.5)))*(1.-fract(t*.5))*.5;}
+ else if(uShape==30){for(int k=0;k<4;k++){a=max(a,S(min(.08-abs(p.x+.45-float(k)*.3),.6-abs(p.y))));}a=max(a,S(min(.07-abs(p.y-p.x*.55),.85-abs(p.x))));}
  a*=vVis;if(a<.012)discard;gl_FragColor=vec4(col,min(a,1.)*uAlpha);}`;
 const pointMat=shape=>new THREE.ShaderMaterial({uniforms:{uShape:{value:shape},uTime,uScale,uAlpha:{value:1}},vertexShader:POINT_VS,fragmentShader:POINT_FS,transparent:true,depthTest:false,depthWrite:false});
 const lineMat=(dash,speed,o={})=>new THREE.ShaderMaterial({uniforms:{uTime,uDash:{value:dash||0},uSpeed:{value:speed||0},uShim:{value:o.shimmer?1:0},uFace:{value:o.face===false?0:1}},transparent:true,depthTest:!!o.depth,depthWrite:false,blending:o.additive?THREE.AdditiveBlending:THREE.NormalBlending,
@@ -805,7 +825,7 @@ function build(L){
   const V=L.view,z=L.viz,col=new THREE.Color;
   for(const it of V){it.p=ll2v(it.lat,it.lon,1.004+(it.alt||0))}
   if(z.shape>=0&&V.length){const n=V.length,pos=new Float32Array(n*3),c=new Float32Array(n*3),s=new Float32Array(n),ph=new Float32Array(n);
-    V.forEach((it,i)=>{pos.set([it.p.x,it.p.y,it.p.z],i*3);col.set(it.c||L.color);c.set([col.r,col.g,col.b],i*3);it.px=lerp(z.size[0],z.size[1],it.sz??.5);s[i]=it.px;ph[i]=(i*2.399)%6.283});
+    V.forEach((it,i)=>{pos.set([it.p.x,it.p.y,it.p.z],i*3);col.set(it.c||L.color);c.set([col.r,col.g,col.b],i*3);it.px=lerp(z.size[0],z.size[1],it.sz??.5);s[i]=it.noPoint?0:it.px;ph[i]=(i*2.399)%6.283});
     const g=new THREE.BufferGeometry;g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('aColor',new THREE.BufferAttribute(c,3));g.setAttribute('aSize',new THREE.BufferAttribute(s,1));g.setAttribute('aPhase',new THREE.BufferAttribute(ph,1));
     const m=new THREE.Points(g,L.pm||(L.pm=pointMat(z.shape)));L.pm.uniforms.uAlpha.value=L.alpha??1;m.frustumCulled=false;m.renderOrder=3;G.add(m)}
   // outlines, tracks, trails
@@ -833,7 +853,7 @@ function build(L){
 const USA_SET=['United States of America','Puerto Rico','Guam','U.S. Virgin Is.','American Samoa','N. Mariana Is.'],MW=2160,MH=1080;
 let COUNTRY='USA',MASK=null,NATIONS=null;try{COUNTRY=localStorage.getItem('allglobe.country')||'USA'}catch(e){}
 const cLabel=c=>c==='*'?'all countries':c==='USA'?'the United States':c;
-function inC(L,it){if(COUNTRY==='*'||L.scope==='any')return true;if(L.scope==='US')return COUNTRY==='USA';if(!MASK)return true;
+function inC(L,it){if(COUNTRY==='*'||L.scope==='any')return true;if(L.homeOnly)return COUNTRY===L.home;if(L.scope==='US')return COUNTRY==='USA';if(!MASK)return true;
   const x=Math.min(MW-1,Math.max(0,Math.floor((it.lon+180)/360*MW))),y=Math.min(MH-1,Math.max(0,Math.floor((90-it.lat)/180*MH)));return MASK[y*MW+x]>0}
 const WORLD=J('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json');
 WORLD.then(t=>{const[sx,sy]=t.transform.scale,[tx,ty]=t.transform.translate,arcs=t.arcs.map(a=>{let x=0,y=0;return a.map(([dx,dy])=>[(x+=dx)*sx+tx,(y+=dy)*sy+ty])});
@@ -1089,7 +1109,7 @@ if(VO.key){$('#xiKey').value=VO.key;$('#xiStat').textContent='An ElevenLabs key 
 renderAlerts();nstat();EVL.forEach(poll);
 
 /* ───────────────────────── update check ───────────────────────── */
-const BUILD='20261204050246';
+const BUILD='20261204050449';
 async function checkUpdate(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=/const BUILD\s*=\s*'([^']+)'/.exec(t);if(m&&m[1]!==BUILD)$('#bUpd').style.display='block'}catch(e){}}
 $('#bUpd').onclick=()=>{location.replace(location.pathname+'?v='+Date.now()+location.hash)};
 setInterval(checkUpdate,180e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
