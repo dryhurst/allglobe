@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AllGlobe: live U.S. open data on one globe</title>
+<title>AllGlobe: live open data on one globe</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='s' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23241240'/%3E%3Cstop offset='.6' stop-color='%23a8405a'/%3E%3Cstop offset='1' stop-color='%23ffb45e'/%3E%3C/linearGradient%3E%3CradialGradient id='g' cx='.62' cy='.36' r='.75'%3E%3Cstop offset='0' stop-color='%236fd3e8'/%3E%3Cstop offset='.55' stop-color='%231f6fa8'/%3E%3Cstop offset='1' stop-color='%23151a4a'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23s)'/%3E%3Ccircle cx='32' cy='29' r='19' fill='url(%23g)' stroke='%23ffb07a' stroke-width='1.5'/%3E%3Cpath d='M22 21c5-4 11-3 13 1s-2 6-1 10 5 5 3 9-9 3-11-2-8-13-4-18z' fill='%237bd88f'/%3E%3Cpath d='M0 52l10-7 9 5 11-8 10 7 9-6 15 8v13H0z' fill='%23532247'/%3E%3Cpath d='M0 58l9-4 3-7 3 7 8 2 3-8 3 8 9 1 3-7 3 7 9-2 3-6 3 6 5 2v7H0z' fill='%2323122f'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@400;600;700&display=swap" rel="stylesheet">
@@ -53,11 +53,14 @@ a{color:var(--gold)}
 #q,#fq{width:100%;margin-top:10px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(10,4,18,.45);outline:0}
 #q:focus,#fq:focus{border-color:var(--orange)}
 #q::placeholder,#fq::placeholder{color:var(--mute)}
+.crow{display:flex;align-items:center;gap:10px;margin-top:10px}.crow select{flex:1;min-width:0;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(10,4,18,.45)}.crow select option{background:#2a1433}
+#bUpd{display:none;background:var(--orange);color:#2a0f1c;border-color:var(--orange)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .chip{padding:6px 10px 4px;border-radius:99px;border:1px solid var(--line);font:600 10.5px/1 var(--disp);letter-spacing:.12em;text-transform:uppercase;color:var(--dim);white-space:nowrap}
 .chip:hover{border-color:var(--gold);color:var(--cream)}
 .chip.on{background:var(--orange);border-color:var(--orange);color:#2a0f1c}
 .chip.scene{border-style:dashed}
+.ftn{display:inline-block;max-width:118px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 .chip.off{opacity:.4;text-decoration:line-through}
 .chip em{font-style:normal;opacity:.65;margin-left:4px}
 
@@ -177,7 +180,7 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
 <svg id="ridges" viewBox="0 0 2400 420" preserveAspectRatio="none" aria-hidden="true"></svg>
 
 <div id="top">
-  <div id="brand" class="glass"><b>ALL<i>GLOBE</i></b><span>Live U.S. open data</span></div>
+  <div id="brand" class="glass"><b>ALL<i>GLOBE</i></b><span>Live open data</span></div>
   <button class="glass tbtn" id="bLeft" title="Show or hide the layer picker">Layers</button>
   <div id="vitals" class="glass">
     <div class="vit"><small>UTC</small><strong id="vClock">--:--:--</strong></div>
@@ -185,6 +188,7 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
     <div class="vit" title="NOAA planetary K index: geomagnetic activity, 0 to 9"><small>Kp index</small><strong id="vKp">…</strong></div>
     <div class="vit" title="U.S. Treasury: total public debt outstanding"><small>U.S. debt</small><strong id="vDebt">…</strong></div>
   </div>
+  <button class="glass tbtn" id="bUpd" title="A newer version of AllGlobe is available">Update</button>
   <button class="glass tbtn" id="bAlerts" title="Choose which new events notify you, zoom the globe, or get read aloud">Alerts</button>
   <button class="glass tbtn" id="bRight" title="Show or hide the dispatch feed">Dispatch</button>
 </div>
@@ -194,6 +198,7 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
   <div class="phead">
     <h2>Field guide</h2>
     <p>Switch on a source. Every one is live, public, and keyless.</p>
+    <div class="crow"><label for="csel" class="cap">Country</label><select id="csel"><option value="USA">United States</option><option value="*">All countries</option></select></div>
     <input id="q" type="search" placeholder="Search sources…  ( / )" autocomplete="off">
     <div class="chips" id="scenes"></div>
     <div class="chips" id="cats"></div>
@@ -221,7 +226,7 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
 
 <aside id="alerts" class="panel glass shut">
   <button class="x" data-close="alerts" aria-label="Close alerts">×</button>
-  <div class="phead"><h2>Alerts</h2><p>Pick what happens when something new is reported. Works while this page is open.</p></div>
+  <div class="phead"><h2>Alerts</h2><p>Pick what happens when something new is reported. Works while this page is open, and follows the country filter (<span id="acty">United States</span>).</p></div>
   <div class="scroll">
     <div id="arows"></div>
     <div class="vbox">
@@ -233,6 +238,7 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
       <p>Paste your ElevenLabs API key to hear events in an ElevenLabs voice. It is saved only in this browser and sent only to ElevenLabs. Without a key, your device's built-in voice is used.</p>
       <div class="r"><input id="xiKey" type="password" placeholder="ElevenLabs API key" autocomplete="off"><button class="mini" id="xiGo" style="margin:0">Connect</button></div>
       <div class="r"><select id="xiVoice"><option value="">Default voice</option></select></div>
+      <div class="aline"><label style="width:auto"><input type="checkbox" id="xiSass">Attitude mode: end every read-out with "motherfucker"</label></div>
       <p id="xiStat"></p><button class="mini" id="xiTest">Test voice</button><button class="mini" id="xiStop">Stop speaking</button>
     </div>
     <div class="vbox"><span class="cap">Recent alerts</span><div id="alog"><p>Nothing yet. New events will be listed here.</p></div></div>
@@ -286,7 +292,7 @@ const centroid=ring=>{const v=new THREE.Vector3();for(const[lo,la]of ring)v.add(
 /* ───────────────────────── sources ─────────────────────────
    Each source: one keyless, CORS-open endpoint and its own visual language.
    item = {id,lat,lon,m (metric),sz 0..1,c color,t title,d subtitle,ts,cat,url,rows,alt,paths,fill,raw} */
-const SHAPE={disc:0,ripple:1,volcano:2,flame:3,diamond:4,spiral:5,drop:6,breath:7,haze:8,star:9,stamp:10,plus:11,plane:12,sweep:13,pine:14};
+const SHAPE={disc:0,ripple:1,volcano:2,flame:3,diamond:4,spiral:5,drop:6,breath:7,haze:8,star:9,stamp:10,plus:11,plane:12,sweep:13,pine:14,hex:15,cross:16,chevron:17,sun:18,rocket:19,bolt:20,wave:21,sqripple:22,aster:23,bars:24,ember:25,capsule:26,donut:27,hollow:28};
 const quakeCol=m=>ramp(m,[[0,'#ffe9a8'],[3,'#ffc24d'],[4.5,'#ff8433'],[6,'#ff2e63']]);
 const aqiCol=a=>ramp(a,[[0,'#63e06b'],[51,'#ffe24d'],[101,'#ff9a3c'],[151,'#ff4d4d'],[201,'#b06cff'],[301,'#a0304f']]);
 const aqiName=a=>ramp(a,[[0,'Good'],[51,'Moderate'],[101,'Unhealthy for sensitive groups'],[151,'Unhealthy'],[201,'Very unhealthy'],[301,'Hazardous']]);
@@ -494,8 +500,142 @@ const LAYERS=[
  url:()=>'https://api.weather.gov/radar/stations',
  fmt:it=>it.id,
  parse:j=>j.features.filter(f=>f.geometry).map(f=>{const p=f.properties,[lon,lat]=f.geometry.coordinates,ms=p.latency?.levelTwoLastReceivedTime;return{id:p.id,lat,lon,m:0,sz:.5,c:p.stationType==='TDWR'?'#8fd3ff':'#b8b8ff',cat:p.stationType,t:`${p.name} (${p.id})`,d:`${p.stationType} radar`,ts:ms?Date.parse(ms):0,url:`https://radar.weather.gov/station/${encodeURIComponent(p.id)}/standard`,rows:[['Type',p.stationType],['Elevation',p.elevation?.value!=null?nf(p.elevation.value)+' m':'n/a'],['Last data received',ms?ago(Date.parse(ms)):'n/a'],['Mode',p.rda?.properties?.volumeCoveragePattern||'n/a']]}})},
+
+/* ── live sources outside the United States ── */
+{id:'gdacs',cat:'World',icon:'⬡',name:'Global disaster alerts',agency:'GDACS (UN and EU)',color:'#ff9a3c',every:600,
+ desc:'The UN and European Commission\'s live disaster alert system: earthquakes, cyclones, floods, volcanoes, droughts, and wildfires from the past two weeks, graded green, orange, or red by humanitarian impact.',
+ look:'Hazard hexagons',viz:{shape:SHAPE.hex,size:[17,40]},
+ url:()=>`https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=EQ;TC;FL;VO;WF;DR&fromdate=${new Date(Date.now()-14*864e5).toISOString().slice(0,10)}&todate=${new Date(Date.now()+864e5).toISOString().slice(0,10)}&alertlevel=green;orange;red`,
+ metric:{label:'Alert level',stops:[1,2,3],fmt:v=>['','All levels','Orange and red','Red only'][v]},
+ legend:[['#7bd88f','Green'],['#ff9a3c','Orange'],['#ff3b5c','Red']],fmt:it=>it.raw.lv,sort:'ts',
+ parse:j=>j.features.filter(f=>f.geometry?.type==='Point').map(f=>{const p=f.properties,[lon,lat]=f.geometry.coordinates,m={Green:1,Orange:2,Red:3}[p.alertlevel]||1,ts=Date.parse(p.fromdate+'Z'),cat={EQ:'Earthquake',TC:'Tropical cyclone',FL:'Flood',VO:'Volcano',DR:'Drought',WF:'Wildfire'}[p.eventtype]||p.eventtype;
+  return{id:p.eventtype+p.eventid,lat,lon,m,sz:(m-1)/2,c:['','#7bd88f','#ff9a3c','#ff3b5c'][m],cat,t:p.name||p.description,d:`${p.alertlevel} alert · ${p.country||'International waters'} · ${ago(ts)}`,ts,url:p.url?.report,
+  rows:[['Type',cat],['Alert level',p.alertlevel],['Severity',p.severitydata?.severitytext],['Country',p.country],['Started',dt(ts)],['Updated',dt(Date.parse(p.datemodified+'Z'))],['Source',p.source]],raw:{lv:p.alertlevel}}})},
+
+{id:'emsc',cat:'World',icon:'⌖',name:'Earthquakes (European network)',agency:'EMSC',color:'#ffb86b',every:120,replay:true,
+ desc:'The Euro-Mediterranean Seismological Centre\'s real-time catalogue, which reports European, Mediterranean, and Asian quakes within minutes, often well below the size the U.S. feed carries abroad.',
+ look:'Crosshair pings',viz:{shape:SHAPE.cross,size:[14,54]},
+ url:()=>'https://www.seismicportal.eu/fdsnws/event/1/query?format=json&limit=500&minmag=2&orderby=time',
+ metric:{label:'Minimum magnitude',stops:[-9,3,4,5,6,7],fmt:v=>v<0?'All':'M'+v+'+'},fmt:it=>'M '+it.m.toFixed(1),
+ parse:j=>j.features.map(f=>{const p=f.properties,m=p.mag||0,ts=Date.parse(p.time),place=(p.flynn_region||'').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());return{id:p.unid,lat:p.lat,lon:p.lon,m,sz:clamp(m/8,0,1),c:quakeCol(m),t:`M ${m.toFixed(1)}: ${place}`,d:ago(ts),ts,url:`https://www.seismicportal.eu/eventdetails.html?unid=${encodeURIComponent(p.unid)}`,
+  rows:[['Magnitude',`${m.toFixed(1)} ${p.magtype||''}`],['Depth',nf(p.depth,1)+' km'],['When',dt(ts)],['Reporting agency',p.auth]]}})},
+
+{id:'jma',cat:'World',icon:'▣',name:'Japan earthquakes',agency:'Japan Meteorological Agency',color:'#ff8fa3',every:120,home:'Japan',
+ desc:'Every earthquake report issued by Japan\'s weather agency, with the maximum shaking felt on Japan\'s own seismic intensity scale.',
+ look:'Square ripples',viz:{shape:SHAPE.sqripple,size:[16,60]},
+ url:()=>'https://www.jma.go.jp/bosai/quake/data/list.json',
+ metric:{label:'Minimum magnitude',stops:[-9,3,4,5,6,7],fmt:v=>v<0?'All':'M'+v+'+'},fmt:it=>'M '+it.m.toFixed(1),
+ parse:j=>{const seen=new Set;return j.map(q=>{const c=/^([+-][\d.]+)([+-][\d.]+)([+-]\d+)?/.exec(q.cod||''),m=parseFloat(q.mag);if(!c||isNaN(m)||seen.has(q.eid))return null;seen.add(q.eid);const ts=Date.parse(q.at);
+  return{id:q.eid,lat:+c[1],lon:+c[2],m,sz:clamp(m/8,0,1),c:quakeCol(m),t:`M ${m.toFixed(1)}: ${q.en_anm||q.anm}`,d:`Max intensity ${q.maxi||'n/a'} (JMA scale) · ${ago(ts)}`,ts,url:'https://www.jma.go.jp/bosai/map.html#contents=earthquake_map&lang=en',
+  rows:[['Magnitude',m.toFixed(1)],['Max seismic intensity',q.maxi||'n/a'],['Depth',c[3]?nf(Math.abs(+c[3])/1000)+' km':'n/a'],['When',dt(ts)],['Report',q.en_ttl]]}}).filter(Boolean)}},
+
+{id:'geonet',cat:'World',icon:'︽',name:'New Zealand earthquakes',agency:'GeoNet',color:'#9be7ff',every:120,home:'New Zealand',
+ desc:'New Zealand\'s geological hazard network: the latest 100 quakes felt at intensity 3 or stronger.',
+ look:'Shaking chevrons',viz:{shape:SHAPE.chevron,size:[16,52]},
+ url:()=>'https://api.geonet.org.nz/quake?MMI=3',
+ metric:{label:'Minimum magnitude',stops:[-9,3,4,5,6],fmt:v=>v<0?'All':'M'+v+'+'},fmt:it=>'M '+it.m.toFixed(1),
+ parse:j=>j.features.map(f=>{const p=f.properties,[lon,lat]=f.geometry.coordinates,m=p.magnitude||0,ts=Date.parse(p.time);return{id:p.publicID,lat,lon,m,sz:clamp(m/8,0,1),c:quakeCol(m),t:`M ${m.toFixed(1)}: ${p.locality}`,d:`Shaking intensity ${p.mmi} · ${ago(ts)}`,ts,url:`https://www.geonet.org.nz/earthquake/${encodeURIComponent(p.publicID)}`,
+  rows:[['Magnitude',m.toFixed(1)],['Depth',nf(p.depth,1)+' km'],['Modified Mercalli intensity',p.mmi],['When',dt(ts)],['Solution quality',p.quality]]}})},
+
+{id:'nzvolc',cat:'World',icon:'△',name:'New Zealand volcano alert levels',agency:'GeoNet',color:'#c2f0a0',every:900,home:'New Zealand',
+ desc:'The official alert level, from 0 to 5, at each of New Zealand\'s monitored volcanoes.',
+ look:'Hollow cones',viz:{shape:SHAPE.hollow,size:[18,44]},
+ url:()=>'https://api.geonet.org.nz/volcano/val',
+ metric:{label:'Minimum alert level',stops:[0,1,2,3],fmt:v=>v?'Level '+v+'+':'All'},fmt:it=>'Level '+it.m,
+ parse:j=>j.features.map(f=>{const p=f.properties,[lon,lat]=f.geometry.coordinates,m=p.level||0;return{id:p.volcanoID,lat,lon,m,sz:m/5,c:ramp(m,[[0,'#c2f0a0'],[1,'#ffe24d'],[2,'#ff9a3c'],[3,'#ff3b5c']]),cat:'Level '+m,t:p.volcanoTitle,d:`Alert level ${m} · ${p.activity}`,url:'https://www.geonet.org.nz/volcano',
+  rows:[['Alert level',m+' of 5'],['Activity',p.activity],['Hazards',p.hazards],['Aviation colour code',p.acc]]}})},
+
+{id:'wx',cat:'World',icon:'☀',name:'City weather worldwide',agency:'Open-Meteo',color:'#ffd166',every:1800,
+ desc:'Current conditions in 120 of the world\'s capitals and largest cities, from Open-Meteo\'s blend of national weather models. Each sun is tinted by temperature.',
+ look:'Temperature suns',viz:{shape:SHAPE.sun,size:[20,26]},
+ metric:{label:'Minimum temperature',stops:[-99,0,10,20,30,35],fmt:v=>v<-90?'All':`${Math.round(v*9/5+32)}°F (${v}°C) and up`},
+ legend:[['#7ab8ff','Freezing'],['#8fe3c8','Cool'],['#ffe24d','Mild'],['#ff9a3c','Warm'],['#ff4d4d','Hot']],fmt:it=>Math.round(it.m*9/5+32)+'°F',
+ async load(){const P=await cities(),a=await J(`https://api.open-meteo.com/v1/forecast?latitude=${P.map(c=>c.lat.toFixed(2))}&longitude=${P.map(c=>c.lon.toFixed(2))}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m`);
+  return(Array.isArray(a)?a:[a]).map((r,i)=>{const c=P[i],k=r.current,m=k.temperature_2m,ts=Date.parse(k.time+'Z');return{id:c.name,lat:c.lat,lon:c.lon,m,sz:.5,c:ramp(m,[[-99,'#7ab8ff'],[2,'#8fe3c8'],[12,'#ffe24d'],[22,'#ff9a3c'],[31,'#ff4d4d']]),t:`${c.name}: ${Math.round(m*9/5+32)}°F`,d:`${WMO[k.weather_code]||'Weather'} · ${c.country}`,ts,
+   rows:[['Temperature',`${Math.round(m*9/5+32)}°F (${m}°C)`],['Feels like',`${Math.round(k.apparent_temperature*9/5+32)}°F`],['Conditions',WMO[k.weather_code]],['Wind',`${Math.round(k.wind_speed_10m/1.609)} mph`],['Humidity',k.relative_humidity_2m+'%'],['Observed',dt(ts)]]}})},
+ more:it=>forecastHTML(it.lat,it.lon,true)},
+
+{id:'waq',cat:'World',icon:'◍',name:'City air quality worldwide',agency:'Open-Meteo / Copernicus CAMS',color:'#63e06b',every:1800,
+ desc:'The current air quality index in 120 of the world\'s capitals and largest cities, modelled by Europe\'s Copernicus atmosphere service.',
+ look:'Soft rings',viz:{shape:SHAPE.donut,size:[24,56]},opacity:true,alpha:.9,
+ metric:{label:'Minimum AQI',stops:[0,51,101,151,201],fmt:v=>v?`${v}+ (${aqiName(v)})`:'All'},fmt:it=>'AQI '+it.m,
+ async load(){const P=await cities(),a=await J(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${P.map(c=>c.lat.toFixed(2))}&longitude=${P.map(c=>c.lon.toFixed(2))}&current=us_aqi,pm2_5,pm10,ozone,nitrogen_dioxide`);
+  return(Array.isArray(a)?a:[a]).map((r,i)=>{const c=P[i],k=r.current,m=k.us_aqi;if(m==null)return null;return{id:c.name,lat:c.lat,lon:c.lon,m,sz:clamp(m/250,0,1),c:aqiCol(m),cat:aqiName(m),t:`${c.name}: AQI ${m}`,d:`${aqiName(m)} · ${c.country}`,ts:Date.parse(k.time+'Z'),
+   rows:[['U.S. AQI',`${m} (${aqiName(m)})`],['PM2.5',k.pm2_5+' µg/m³'],['PM10',k.pm10+' µg/m³'],['Ozone',k.ozone+' µg/m³'],['Nitrogen dioxide',k.nitrogen_dioxide+' µg/m³']]}}).filter(Boolean)}},
+
+{id:'sealevel',cat:'World',icon:'∿',name:'Sea level gauges worldwide',agency:'UNESCO IOC',color:'#5ad1e6',every:1800,
+ desc:'The global tsunami and tide gauge network run through UNESCO\'s oceanographic commission. Every station that has reported in the past two days rides a wave.',
+ look:'Rolling waves',viz:{shape:SHAPE.wave,size:[16,20]},
+ url:()=>'https://www.ioc-sealevelmonitoring.org/service.php?query=stationlist&showall=all&format=json',fmt:it=>it.raw.cc,sort:'ts',
+ parse:j=>{const seen=new Set,cut=Date.now()-2*864e5;return j.map(s=>{const ts=Date.parse((s.lasttime||'').replace(' ','T')+'Z');if(!(ts>cut)||s.lastvalue==null||seen.has(s.Code))return null;seen.add(s.Code);
+  return{id:s.Code,lat:+s.Lat,lon:+s.Lon,m:0,sz:.5,c:'#5ad1e6',t:s.Location,d:`${s.countryname||''} · reported ${ago(ts)}`,ts,url:`https://www.ioc-sealevelmonitoring.org/station.php?code=${encodeURIComponent(s.Code)}`,
+  rows:[['Latest reading',`${s.lastvalue} ${String(s.units||'m').toLowerCase()} (${s.sensor||'sensor'}, station datum)`],['Reported',dt(ts)],['Sampling',s.rate?`every ${s.rate} min`:'n/a'],['Country',s.countryname],['Station code',s.Code]],raw:{cc:s.country}}}).filter(Boolean)}},
+
+{id:'launches',cat:'World',icon:'🚀',name:'Upcoming rocket launches',agency:'Launch Library 2',color:'#e6e6ff',every:1800,
+ desc:'The next 30 orbital launches anywhere on Earth, standing on their pads with the countdown ticking. From the community-run Launch Library, not a government feed.',
+ look:'Rockets on the pad',viz:{shape:SHAPE.rocket,size:[24,34]},
+ url:()=>'https://ll.thespacedevs.com/2.2.0/launch/upcoming/?limit=30&mode=normal',fmt:it=>ago(it.ts),sort:'ts',
+ parse:j=>j.results.filter(l=>l.pad&&l.pad.latitude).map((l,i)=>{const ts=Date.parse(l.net),go=l.status?.abbrev==='Go';return{id:l.id,lat:+l.pad.latitude+(i%5)*.03,lon:+l.pad.longitude+(i%7)*.03,m:-ts,sz:go?1:.3,c:go?'#7bd88f':'#e6e6ff',cat:l.status?.name,t:l.name,d:`${l.status?.name||''} · ${ago(ts)}`,ts,
+  rows:[['Liftoff',dt(ts)],['Status',l.status?.name],['Provider',l.launch_service_provider?.name],['Pad',l.pad.name],['Site',l.pad.location?.name],['Orbit',l.mission?.orbit?.name]],raw:{desc:l.mission?.description,img:l.image}}}),
+ more:async it=>`${it.raw.desc?`<h4 class="cap">Mission</h4>${esc(it.raw.desc)}`:''}${safeUrl(it.raw.img)?`<img src="${esc(it.raw.img)}" alt="" loading="lazy" onerror="this.remove()">`:''}`},
+
+{id:'canalerts',cat:'World',icon:'✳',name:'Canada weather alerts',agency:'Environment and Climate Change Canada',color:'#ff6b6b',every:300,home:'Canada',
+ desc:'Every active warning, watch, advisory, and statement from Canada\'s weather service, outlined over the regions they cover.',
+ look:'Snowflake markers and outlines',viz:{shape:SHAPE.aster,size:[13,22],dash:70,speed:.12},
+ url:()=>'https://api.weather.gc.ca/collections/weather-alerts/items?f=json&limit=1000',
+ metric:{label:'Urgency',stops:[1,2,3,4],fmt:v=>['','Everything','Advisories and up','Watches and up','Warnings only'][v]},
+ legend:[['#ff3b5c','Warning'],['#ffb020','Watch'],['#ffe27a','Advisory'],['#8fd3ff','Statement']],fmt:it=>it.raw.ty,sort:'m',
+ parse:j=>j.features.map(f=>{const p=f.properties,P=polys(f.geometry);if(!P.length)return null;const big=P.reduce((a,b)=>b.outer.length>a.outer.length?b:a),[lat,lon]=centroid(big.outer),m={warning:4,watch:3,advisory:2,statement:1}[p.alert_type]||1,c=['','#8fd3ff','#ffe27a','#ffb020','#ff3b5c'][m],exp=Date.parse(p.expiration_datetime),nm=(p.alert_name_en||'alert').replace(/^\w/,x=>x.toUpperCase());
+  return{id:p.feature_id+p.alert_code,lat,lon,m,sz:(m-1)/3,c,cat:nm,t:`${nm}: ${p.feature_name_en}`,d:`${p.province} · expires ${ago(exp)}`,ts:Date.parse(p.publication_datetime),paths:P.slice(0,8).map(q=>({c:thin(q.outer,160),color:c})),url:'https://weather.gc.ca/warnings/index_e.html',
+  rows:[['Type',p.alert_type],['Area',p.feature_name_en],['Province',p.province],['Issued',dt(Date.parse(p.publication_datetime))],['Expires',dt(exp)],['Status',p.status_en]],raw:{ty:p.alert_type,txt:p.alert_text_en}}}).filter(Boolean),
+ more:async it=>it.raw.txt?`<h4 class="cap">Bulletin</h4><pre>${esc(it.raw.txt)}</pre>`:''},
+
+{id:'canhydro',cat:'World',icon:'▯',name:'Canada river gauges',agency:'Water Survey of Canada',color:'#6fb7ff',every:900,home:'Canada',
+ desc:'The most recent real-time readings from Canada\'s hydrometric network: river discharge and water level at the stations that reported most recently.',
+ look:'Gauge capsules',viz:{shape:SHAPE.capsule,size:[11,30]},
+ url:()=>'https://api.weather.gc.ca/collections/hydrometric-realtime/items?f=json&limit=4000&sortby=-DATETIME&properties=STATION_NUMBER,STATION_NAME,PROV_TERR_STATE_LOC,DATETIME,LEVEL,DISCHARGE',
+ metric:{label:'Minimum flow',stops:[-1,1,10,100,1000],fmt:v=>v<0?'All':nf(v)+'+ m³/s'},fmt:it=>it.m>0?nf(it.m,1)+' m³/s':'level only',
+ parse:j=>{const seen=new Set;return j.features.filter(f=>f.geometry&&!seen.has(f.properties.STATION_NUMBER)&&seen.add(f.properties.STATION_NUMBER)).map(f=>{const p=f.properties,[lon,lat]=f.geometry.coordinates,q=p.DISCHARGE,ts=Date.parse(p.DATETIME);
+  return{id:p.STATION_NUMBER,lat,lon,m:q??0,sz:clamp(Math.log10((q||0)+1)/4,0,1),c:ramp(q||0,[[0,'#cfe8ff'],[10,'#6fb7ff'],[500,'#3a5bd9']]),t:p.STATION_NAME,d:`${p.PROV_TERR_STATE_LOC} · ${q!=null?nf(q,1)+' m³/s':'level '+p.LEVEL+' m'} · ${ago(ts)}`,ts,url:`https://wateroffice.ec.gc.ca/report/real_time_e.html?stn=${encodeURIComponent(p.STATION_NUMBER)}`,
+  rows:[['Discharge',q!=null?nf(q,2)+' m³/s':'Not measured'],['Water level',p.LEVEL!=null?p.LEVEL+' m':'n/a'],['Measured',dt(ts)],['Province',p.PROV_TERR_STATE_LOC],['Station',p.STATION_NUMBER]]}})}},
+
+{id:'ukfloods',cat:'World',icon:'≋',name:'England flood warnings',agency:'UK Environment Agency',color:'#4cc9f0',every:900,home:'United Kingdom',
+ desc:'Every flood alert and warning currently in force across England, updated every 15 minutes by the Environment Agency.',
+ look:'Rising water bars',viz:{shape:SHAPE.bars,size:[15,38]},
+ metric:{label:'Severity',stops:[0,1,2,3],fmt:v=>['Everything','Alerts and up','Warnings and up','Severe only'][v]},
+ legend:[['#ffe27a','Flood alert'],['#ff9a3c','Flood warning'],['#ff3b5c','Severe flood warning'],['#9aa','No longer in force']],fmt:it=>it.cat,sort:'m',
+ async load(L){const[f,a]=await Promise.all([J('https://environment.data.gov.uk/flood-monitoring/id/floods'),L.areas||(L.areas=J('https://environment.data.gov.uk/flood-monitoring/id/floodAreas?_limit=6000',{ms:90000}).then(j=>new Map(j.items.map(x=>[x.notation,[x.lat,x.long]]))).catch(e=>{L.areas=null;throw e}))]);
+  return f.items.map(w=>{const ll=a.get(w.floodAreaID);if(!ll)return null;const m=clamp(4-w.severityLevel,0,3),ts=Date.parse(w.timeMessageChanged+'Z');return{id:w.floodAreaID,lat:ll[0],lon:ll[1],m,sz:m/3,c:['#99aaaa','#ffe27a','#ff9a3c','#ff3b5c'][m],cat:w.severity,t:w.description,d:`${w.severity} · ${w.floodArea?.riverOrSea||''}`,ts,url:`https://check-for-flooding.service.gov.uk/target-area/${encodeURIComponent(w.floodAreaID)}`,
+   rows:[['Severity',w.severity],['River or sea',w.floodArea?.riverOrSea],['County',w.floodArea?.county],['Updated',dt(ts)],['Tidal',w.isTidal?'Yes':'No']],raw:{msg:w.message}}}).filter(Boolean)},
+ more:async it=>it.raw.msg?`<h4 class="cap">Message</h4><pre>${esc(it.raw.msg)}</pre>`:''},
+
+{id:'ukcarbon',cat:'World',icon:'ϟ',name:'Great Britain grid carbon',agency:'National Energy System Operator',color:'#b6e36a',every:1800,home:'United Kingdom',
+ desc:'How clean the electricity is right now in each of Great Britain\'s 14 grid regions, with the live mix of wind, solar, nuclear, gas, and imports.',
+ look:'Lightning bolts',viz:{shape:SHAPE.bolt,size:[22,44]},
+ url:()=>'https://api.carbonintensity.org.uk/regional',
+ metric:{label:'Minimum carbon intensity',stops:[0,50,120,200,290],fmt:v=>v?v+'+ g/kWh':'All'},
+ legend:[['#63e06b','Very low'],['#b6e36a','Low'],['#ffe24d','Moderate'],['#ff9a3c','High'],['#ff4d4d','Very high']],fmt:it=>it.m+' g/kWh',
+ parse:j=>{const C={1:[57.5,-4.5],2:[55.7,-3.8],3:[54,-2.7],4:[54.9,-1.6],5:[53.9,-1.2],6:[53.2,-3.3],7:[51.8,-3.6],8:[52.5,-2.2],9:[52.9,-1],10:[52.4,.7],11:[50.8,-3.6],12:[51.2,-1.3],13:[51.5,-.1],14:[51.1,.6]},ts=Date.parse(j.data[0].from);
+  return j.data[0].regions.filter(r=>C[r.regionid]).map(r=>{const m=r.intensity.forecast,ix=r.intensity.index;return{id:r.regionid,lat:C[r.regionid][0],lon:C[r.regionid][1],m,sz:clamp(m/350,0,1),c:{'very low':'#63e06b',low:'#b6e36a',moderate:'#ffe24d',high:'#ff9a3c','very high':'#ff4d4d'}[ix]||'#b6e36a',cat:ix,t:r.shortname,d:`${m} g CO₂ per kWh · ${ix}`,ts,url:'https://carbonintensity.org.uk/',
+   rows:[['Carbon intensity',m+' g CO₂/kWh'],['Rating',ix],['Network operator',r.dnoregion],['Half-hour starting',dt(ts)]],raw:{mix:r.generationmix}}})},
+ more:async it=>`<h4 class="cap">Generation mix right now</h4>${[...it.raw.mix].sort((a,b)=>b.perc-a.perc).filter(g=>g.perc>0).map(g=>`${esc(g.fuel)}: ${g.perc}%<div class="bar"><i style="width:${clamp(g.perc,1,100)}%;background:${{wind:'#7bd8ff',solar:'#ffe24d',nuclear:'#b06cff',hydro:'#4cc9f0',gas:'#ff9a3c',coal:'#888',biomass:'#7bd88f',imports:'#f4a6ff'}[g.fuel]||'#ccc'}"></i></div>`).join('')}`},
+
+{id:'nswfires',cat:'World',icon:'✧',name:'New South Wales bush fires',agency:'NSW Rural Fire Service',color:'#ffb347',every:300,home:'Australia',
+ desc:'Every bush and grass fire incident being worked in New South Wales, Australia, with mapped fire grounds and the official alert level.',
+ look:'Embers and fire-ground outlines',viz:{shape:SHAPE.ember,size:[14,44],dash:0},
+ url:()=>'https://www.rfs.nsw.gov.au/feeds/majorIncidents.json',
+ metric:{label:'Alert level',stops:[0,1,2,3],fmt:v=>['Everything','Advice and up','Watch and Act and up','Emergency Warning only'][v]},
+ legend:[['#ffe27a','Advice'],['#ff9a3c','Watch and Act'],['#ff3b5c','Emergency Warning'],['#b9c2d0','Other']],fmt:it=>it.raw.size||it.cat,sort:'m',
+ parse:j=>j.features.map(f=>{const p=f.properties,g=f.geometry,pt=g?.type==='Point'?g:(g?.geometries||[]).find(x=>x.type==='Point');if(!pt)return null;const[lon,lat]=pt.coordinates,F={};String(p.description||'').split(/<br\s*\/?>/i).forEach(s=>{const k=s.replace(/<[^>]+>/g,'').split(':');if(k.length>1)F[k[0].trim().toUpperCase()]=k.slice(1).join(':').trim()});
+  const m={'Advice':1,'Watch and Act':2,'Emergency Warning':3}[p.category]||0,c=['#b9c2d0','#ffe27a','#ff9a3c','#ff3b5c'][m],P=polys(g),ts=Date.parse(p.pubDate);
+  return{id:p.guid||p.title,lat,lon,m,sz:.15+m/3.6,c,cat:p.category==='Not Applicable'?'Other incident':p.category,t:p.title,d:`${F.STATUS||''} · ${F.SIZE||''} · ${F['COUNCIL AREA']||''}`,ts,url:p.link,paths:P.slice(0,6).map(q=>({c:thin(q.outer,200),color:c})),
+  rows:[['Alert level',F['ALERT LEVEL']||p.category],['Status',F.STATUS],['Type',F.TYPE],['Size',F.SIZE],['Location',F.LOCATION],['Council area',F['COUNCIL AREA']],['Agency',F['RESPONSIBLE AGENCY']],['Updated',F.UPDATED]],raw:{size:F.SIZE}}}).filter(Boolean)},
 ];
-const SCENES={'Hazards now':['quakes','fires','alerts','cyclones','volcanoes'],'Water':['streams','floods','tides'],'Sky and air':['aurora','iss','airnow','spc'],'Nation':['fema','spending','parks','airports','amtrak']};
+['volcanoes','fires','alerts','spc','airnow','streams','floods','tides','fema','spending','parks','airports','amtrak','radar'].forEach(i=>LAYERS.find(L=>L.id===i).scope='US');
+['aurora','iss'].forEach(i=>LAYERS.find(L=>L.id===i).scope='any');
+const WMO={0:'Clear sky',1:'Mostly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Freezing fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Freezing drizzle',57:'Freezing drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Rain showers',81:'Rain showers',82:'Violent rain showers',85:'Snow showers',86:'Heavy snow showers',95:'Thunderstorm',96:'Thunderstorm with hail',99:'Thunderstorm with hail'};
+let CITIES=null;const cities=()=>CITIES||(CITIES=J('https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@master/geojson/ne_110m_populated_places_simple.geojson').then(j=>j.features.map(f=>f.properties).sort((a,b)=>(b.adm0cap-a.adm0cap)||(b.pop_max-a.pop_max)).sort((a,b)=>b.pop_max-a.pop_max).slice(0,120).map(p=>({name:p.name,country:p.adm0name,lat:p.latitude,lon:p.longitude}))).catch(e=>{CITIES=null;throw e}));
+const SCENES={'Hazards now':['quakes','fires','alerts','cyclones','volcanoes'],'Water':['streams','floods','tides'],'Sky and air':['aurora','iss','airnow','spc'],'Nation':['fema','spending','parks','airports','amtrak'],'World':['gdacs','emsc','cyclones','wx']};
 const byId=Object.fromEntries(LAYERS.map(L=>[L.id,L]));
 LAYERS.forEach(L=>Object.assign(L,{on:false,items:[],view:[],state:'idle',min:0,offCats:new Set,group:new THREE.Group,timer:null,seen:null}));
 /* which sources produce "events", how to tell a new one, and how to say it */
@@ -507,6 +647,12 @@ const EV={quakes:{n:'earthquake',say:it=>it.t.replace(/^M /,'Magnitude ').replac
  cyclones:{n:'cyclone advisory',key:it=>it.id+it.ts,skip:it=>!it.paths,say:it=>`New advisory for ${it.t.trim()}. ${it.d.replace(' · ',', with ').replace(' kt',' knot')}.`},
  floods:{n:'river flood',key:it=>it.id+it.cat,say:it=>`${it.t} has reached ${it.cat.toLowerCase()} flood stage.`},
  airnow:{n:'air quality change',key:it=>it.id+it.cat,say:it=>`Air quality at ${it.t} is now ${it.cat}, with an index of ${it.m}.`},
+ gdacs:{n:'global disaster alert',key:it=>it.id+it.raw.lv,say:it=>`${it.raw.lv} level disaster alert. ${it.t}.`},
+ emsc:{n:'earthquake',say:it=>it.t.replace(/^M /,'Magnitude ').replace(':',' earthquake,')},jma:{n:'earthquake in Japan',say:it=>it.t.replace(/^M /,'Magnitude ').replace(':',' earthquake,')+', Japan'},
+ geonet:{n:'earthquake in New Zealand',say:it=>it.t.replace(/^M /,'Magnitude ').replace(':',' earthquake,')+', New Zealand'},
+ nzvolc:{n:'volcano alert change',key:it=>it.id+it.m,skip:it=>!it.m,say:it=>`${it.t} volcano in New Zealand is now at alert level ${it.m}.`},
+ canalerts:{n:'Canadian weather alert',say:it=>`${it.t}, ${it.d.split(' · ')[0]}.`},ukfloods:{n:'flood warning in England',key:it=>it.id+it.cat,say:it=>`${it.cat} for ${it.t}.`},
+ nswfires:{n:'bush fire incident',key:it=>it.id+it.cat,say:it=>`Bush fire in New South Wales. ${it.t}. ${it.cat}.`},
  fema:{n:'disaster declaration',say:it=>`New federal disaster declaration. ${it.t}. ${it.d.split(' · ').slice(0,2).join(', ')}.`}};
 
 /* ───────────────────────── renderer + globe ───────────────────────── */
@@ -573,16 +719,16 @@ function makeTile(src,z,x,y){
   tryLoad(0);return t;
 }
 function updateTiles(){
-  const src=baseLive&&U.tLive.value?.image?'L':'S',pxRad=H*Math.min(DPR,1.5)/(2*Math.tan(camera.fov*D2R/2)*(cam.dist-1));
-  let z=Math.min(src==='L'?9:13,Math.ceil(Math.log2(2*Math.PI*pxRad/256*Math.max(.25,Math.cos(cam.lat*D2R)))-.4));
+  const src=baseLive&&U.tLive.value?.image?'L':'S',pxRad=H*Math.min(DPR,2)/(2*Math.tan(camera.fov*D2R/2)*(cam.dist-1));
+  let z=Math.min(src==='L'?9:13,Math.ceil(Math.log2(2*Math.PI*pxRad/256*Math.max(.25,Math.cos(cam.lat*D2R)))-.15));
   const need=new Set;
-  if(z>=5){const hz=Math.acos(1/cam.dist),av=(cam.dist-1)*Math.tan(camera.fov*D2R/2)*(1.2+(sheet?.4:.09)),a=Math.min(hz,av*(1+av*av))/D2R,ah=Math.min(hz,av*camera.aspect*(1+av*av))/D2R,la0=clamp(cam.lat-a,-84,84),la1=clamp(cam.lat+a,-84,84),dl=Math.min(179.9,ah/Math.max(.1,Math.cos(Math.max(Math.abs(la0),Math.abs(la1))*D2R)));
+  if(z>=5){const hz=Math.acos(1/cam.dist),av=(cam.dist-1)*Math.tan(camera.fov*D2R/2)*(1.2+(sheet?.4:.09)),a=Math.min(hz,av*(1+av*av))/D2R,ah=Math.min(hz,av*camera.aspect*(1+av*av))/D2R,la0=clamp(cam.lat-a,-84,84),la1=clamp(cam.lat+a,-84,84),dl=Math.min(179.9,ah/Math.max(.25,Math.cos(cam.lat*D2R)));
     const my=(la,n)=>clamp(Math.floor((1-Math.asinh(Math.tan(la*D2R))/Math.PI)/2*n),0,n-1);let n,x0,x1,y0,y1;
-    for(;;z--){n=1<<z;x0=Math.floor((cam.lon-dl+180)/360*n);x1=Math.floor((cam.lon+dl+180)/360*n);y0=my(la1,n);y1=my(la0,n);if((x1-x0+1)*(y1-y0+1)<=84||z<5)break}
+    for(;;z--){n=1<<z;x0=Math.floor((cam.lon-dl+180)/360*n);x1=Math.floor((cam.lon+dl+180)/360*n);y0=my(la1,n);y1=my(la0,n);if((x1-x0+1)*(y1-y0+1)<=150||z<5)break}
     if(z>=5)for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const xx=((x%n)+n)%n,k=`${src}/${z}/${xx}/${y}`;need.add(k);let t=tiles.get(k);if(!t)tiles.set(k,t=makeTile(src,z,xx,y));t.used=performance.now()}}
   let done=true;for(const k of need){const t=tiles.get(k);if(!t.ready&&!t.failed)done=false}
   for(const[k,t]of tiles){t.want=need.has(k);t.mesh.visible=t.ready&&(t.want||(!done&&t.mesh.visible&&k[0]===src))}
-  if(tiles.size>240){const old=[...tiles].filter(([k])=>!need.has(k)).sort((a,b)=>a[1].used-b[1].used).slice(0,tiles.size-200);for(const[k,t]of old){t.dead=true;tileGroup.remove(t.mesh);t.mesh.geometry.dispose();t.mat.uniforms.tMap.value?.dispose();t.mat.dispose();tiles.delete(k)}}
+  if(tiles.size>420){const old=[...tiles].filter(([k])=>!need.has(k)).sort((a,b)=>a[1].used-b[1].used).slice(0,tiles.size-340);for(const[k,t]of old){t.dead=true;tileGroup.remove(t.mesh);t.mesh.geometry.dispose();t.mat.uniforms.tMap.value?.dispose();t.mat.dispose();tiles.delete(k)}}
 }
 /* optional borders: countries (Natural Earth) and U.S. states (Census cartographic boundaries) */
 let borders=null,bordersOn=false;
@@ -594,7 +740,7 @@ async function loadBorders(){
     const m=new THREE.LineSegments(g,new THREE.ShaderMaterial({uniforms:{uCol:{value:new THREE.Vector4(...rgba)}},transparent:true,depthTest:false,depthWrite:false,
       vertexShader:`varying float vVis;void main(){vVis=smoothstep(0.,.05,dot(position,cameraPosition)-1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform vec4 uCol;varying float vVis;void main(){gl_FragColor=vec4(uCol.rgb,uCol.a*vVis);}`}));
     m.frustumCulled=false;m.renderOrder=.5;borders.add(m)};
-  const[w,s]=await Promise.all([J('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json'),J('https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json')]);
+  const[w,s]=await Promise.all([WORLD,J('https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json')]);
   add(w,[1,.93,.82,.6]);add(s,[1,.82,.6,.5]);
 }
 
@@ -622,6 +768,21 @@ void main(){vec2 p=gl_PointCoord*2.-1.;p.y=-p.y;float d=length(p),t=uTime+vPh,a=
  else if(uShape==12){float f=min(.13-abs(p.x),.85-abs(p.y));float wg=min(.15-abs(p.y-.05+abs(p.x)*.45),.85-abs(p.x));float tl=min(.1-abs(p.y+.68+abs(p.x)*.4),.36-abs(p.x));a=S(max(f,max(wg,tl)));}
  else if(uShape==13){float an=atan(p.y,p.x);float sw=pow(fract((an-t*2.2)/6.2832),5.);a=smoothstep(.08,0.,abs(d-.85))*.8+sw*step(d,.85)*.85+S(.1-d);}
  else if(uShape==14){a=max(max(tier(p,-.5,.62,.68),tier(p,-.12,.56,.52)),tier(p,.24,.62,.38));a=max(a,S(min(.09-abs(p.x),min(p.y+.9,-.45-p.y))));col=mix(vC*.8,vC*1.15,p.y*.5+.5);}
+ else if(uShape==15){vec2 q=abs(p);float hx=max(q.x*.866+q.y*.5,q.y);a=S(.84-hx)*(1.-S(.62-hx))*(.7+.3*sin(t*3.))+S(min(.1-abs(p.x),.3-abs(p.y-.12)))+S(.11-length(p-vec2(0.,-.36)));}
+ else if(uShape==16){float r=fract(t*.5);a=smoothstep(.08,0.,abs(d-.5))+S(.13-d)+S(min(.07-abs(p.x),.2-abs(abs(p.y)-.75)))+S(min(.07-abs(p.y),.2-abs(abs(p.x)-.75)))+smoothstep(.07,0.,abs(d-r))*(1.-r)*.6;}
+ else if(uShape==17){float f=p.y+abs(p.x)*.7;for(int k=0;k<3;k++){float c=-.3+float(k)*.45;a+=smoothstep(.1,0.,abs(f-c))*step(abs(p.x),.82)*(.55+.45*sin(t*4.-float(k)*1.6));}}
+ else if(uShape==18){float an=atan(p.y,p.x);a=S(.4-d)+S(.15-abs(fract(an*1.2732+t*.06)-.5))*S(min(d-.52,.94-d));col=mix(vC,vec3(1.),S(.2-d)*.5);}
+ else if(uShape==19){float body=min(.2-abs(p.x),min(p.y+.4,.45-p.y));float nose=min(.2*(.92-p.y)/.47-abs(p.x),p.y-.44);float fin=min(.2+(-.2-p.y)*.65-abs(p.x),min(p.y+.62,-.2-p.y));
+  float fl=exp(-dot(p-vec2(0.,-.78),p-vec2(0.,-.78))*14.)*(.6+.4*sin(t*14.));a=S(max(body,max(nose,fin)))+fl;col=mix(vC,vec3(1.,.75,.3),fl);}
+ else if(uShape==20){float up=min(.17-abs(p.x-(-.15+.444*p.y)),min(p.y+.02,.9-p.y));float lo=min(.2*(p.y+.92)-abs(p.x-(-.25+.42*(p.y+.9))),.1-p.y);a=S(max(up,lo))*(.75+.25*sin(t*5.));}
+ else if(uShape==21){a=(smoothstep(.14,0.,abs(p.y-.2-.25*sin(p.x*5.+t*3.)))+smoothstep(.1,0.,abs(p.y+.35-.2*sin(p.x*5.+t*3.+1.5)))*.6)*step(abs(p.x),.9);}
+ else if(uShape==22){float m=max(abs(p.x),abs(p.y)),r1=fract(t*.45),r2=fract(t*.45+.5);a=S(.2-m)+smoothstep(.09,0.,abs(m-r1*.92))*(1.-r1)+smoothstep(.09,0.,abs(m-r2*.92))*(1.-r2);}
+ else if(uShape==23){float l=min(abs(p.x),min(abs(p.x*.5+p.y*.866),abs(p.x*.5-p.y*.866)));a=S(.1-l)*step(d,.88)+S(.2-d);a*=.75+.25*sin(t*2.);}
+ else if(uShape==24){for(int k=0;k<3;k++){float c=-.45+float(k)*.45;a+=S(.12-abs(p.y-c-.09*sin(p.x*6.+t*3.+c*5.)))*step(abs(p.x),.82);}}
+ else if(uShape==25){float m=pow(abs(p.x),.6)+pow(abs(p.y),.6);a=S(.92-m)*(.7+.3*sin(t*9.));col=mix(vC,vec3(1.,.92,.5),S(.55-m));}
+ else if(uShape==26){float sd=length(max(abs(p)-vec2(0.,.52),0.))-.3;a=smoothstep(.09,0.,abs(sd))+S(-sd-.07)*step(p.y,.15*sin(t*2.));}
+ else if(uShape==27){a=smoothstep(.26,0.,abs(d-.55))*.85;}
+ else if(uShape==28){float e=min(p.y+.7,(.75-p.y)*.62-abs(p.x));a=S(e)*(1.-S(e-.17))+S(.12-length(p-vec2(0.,-.25)))*(.6+.4*sin(t*3.));}
  a*=vVis;if(a<.012)discard;gl_FragColor=vec4(col,min(a,1.)*uAlpha);}`;
 const pointMat=shape=>new THREE.ShaderMaterial({uniforms:{uShape:{value:shape},uTime,uScale,uAlpha:{value:1}},vertexShader:POINT_VS,fragmentShader:POINT_FS,transparent:true,depthTest:false,depthWrite:false});
 const lineMat=(dash,speed,o={})=>new THREE.ShaderMaterial({uniforms:{uTime,uDash:{value:dash||0},uSpeed:{value:speed||0},uShim:{value:o.shimmer?1:0},uFace:{value:o.face===false?0:1}},transparent:true,depthTest:!!o.depth,depthWrite:false,blending:o.additive?THREE.AdditiveBlending:THREE.NormalBlending,
@@ -668,9 +829,29 @@ function build(L){
 }
 
 /* ───────────────────────── data flow ───────────────────────── */
+/* country filter: a rasterised mask of the chosen country (with a coastal buffer) makes "is this point in it" a single lookup */
+const USA_SET=['United States of America','Puerto Rico','Guam','U.S. Virgin Is.','American Samoa','N. Mariana Is.'],MW=2160,MH=1080;
+let COUNTRY='USA',MASK=null,NATIONS=null;try{COUNTRY=localStorage.getItem('allglobe.country')||'USA'}catch(e){}
+const cLabel=c=>c==='*'?'all countries':c==='USA'?'the United States':c;
+function inC(L,it){if(COUNTRY==='*'||L.scope==='any')return true;if(L.scope==='US')return COUNTRY==='USA';if(!MASK)return true;
+  const x=Math.min(MW-1,Math.max(0,Math.floor((it.lon+180)/360*MW))),y=Math.min(MH-1,Math.max(0,Math.floor((90-it.lat)/180*MH)));return MASK[y*MW+x]>0}
+const WORLD=J('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json');
+WORLD.then(t=>{const[sx,sy]=t.transform.scale,[tx,ty]=t.transform.translate,arcs=t.arcs.map(a=>{let x=0,y=0;return a.map(([dx,dy])=>[(x+=dx)*sx+tx,(y+=dy)*sy+ty])});
+  const ring=ids=>{const o=[];for(const i of ids){const a=i<0?[...arcs[~i]].reverse():arcs[i];for(let k=o.length?1:0;k<a.length;k++)o.push(a[k])}return o};
+  NATIONS=new Map(t.objects.countries.geometries.filter(g=>g.arcs&&g.properties?.name).map(g=>[g.properties.name,(g.type==='Polygon'?[g.arcs]:g.arcs).map(p=>p.map(ring))]));
+  const sel=$('#csel');sel.insertAdjacentHTML('beforeend',[...NATIONS.keys()].filter(n=>!USA_SET.includes(n)).sort().map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join(''));
+  if(COUNTRY!=='USA'&&COUNTRY!=='*'&&!NATIONS.has(COUNTRY))COUNTRY='USA';sel.value=COUNTRY;buildMask();refilter()}).catch(e=>console.warn('countries',e));
+function buildMask(){MASK=null;if(COUNTRY==='*'||!NATIONS)return;const c=document.createElement('canvas');c.width=MW;c.height=MH;const g=c.getContext('2d',{willReadFrequently:true});g.fillStyle=g.strokeStyle='#fff';g.lineWidth=8;g.lineJoin='round';
+  for(const n of COUNTRY==='USA'?USA_SET:[COUNTRY])for(const poly of NATIONS.get(n)||[])for(const off of[-MW,0,MW]){g.beginPath();for(const r of poly){let pl=null,ul=0;r.forEach(([lo,la],i)=>{if(pl==null)ul=lo;else{let d=lo-pl;if(d>180)d-=360;if(d<-180)d+=360;ul+=d}pl=lo;const x=(ul+180)/360*MW+off,y=(90-la)/180*MH;i?g.lineTo(x,y):g.moveTo(x,y)});g.closePath()}g.fill('evenodd');g.stroke()}
+  const d=g.getImageData(0,0,MW,MH).data;MASK=new Uint8Array(MW*MH);for(let i=0;i<MASK.length;i++)MASK[i]=d[i*4]>40?1:0}
+function refilter(){LAYERS.forEach(L=>{if(L.items.length){applyFilter(L);paintRow(L)}});$('#acty').textContent=cLabel(COUNTRY).replace(/^the /,'').replace(/^all/,'All')}
+function setCountry(c,noFly){if(c===COUNTRY)return;COUNTRY=c;try{localStorage.setItem('allglobe.country',c)}catch(e){}$('#csel').value=c;buildMask();refilter();if(SEL&&SEL.L.items&&!inC(SEL.L,SEL.it))select(null);
+  if(noFly)return;if(c==='USA')fly(38,-97,3.5);else if(c==='*')fly(25,cam.tLon,4.6);else{const polys=NATIONS?.get(c);if(polys){const r=polys.map(p=>p[0]).reduce((a,b)=>b.length>a.length?b:a);let a=90,b=-90,x0=180,x1=-180;for(const[lo,la]of r){a=Math.min(a,la);b=Math.max(b,la);x0=Math.min(x0,lo);x1=Math.max(x1,lo)}
+    const[la,lo]=centroid(r);fly(la,lo,clamp(1.12+Math.max(b-a,(x1-x0)*Math.cos(la*D2R))/34,1.15,4))}}spinPause=performance.now()+15000}
+function homeFor(L){const home=L.scope==='US'?'USA':L.home;if(!home||COUNTRY==='*'||COUNTRY===home)return;setCountry(home);toast(`${L.name} only covers ${cLabel(home)}, so the country filter switched to ${cLabel(home)}.`)}
 function applyFilter(L){
   const mn=L.metric?L.metric.stops[L.min]:-Infinity,rt=L.replayT;
-  L.view=L.items.filter(it=>(!L.metric||it.m>=mn)&&!(it.cat&&L.offCats.has(it.cat))&&(rt==null||!it.ts||it.ts<=rt));
+  L.view=L.items.filter(it=>(!L.metric||it.m>=mn)&&!(it.cat&&L.offCats.has(it.cat))&&(rt==null||!it.ts||it.ts<=rt)&&inC(L,it));
   build(L);updateCount();if(FOCUS===L.id)renderFeed();
 }
 async function load(L,quiet){
@@ -715,16 +896,17 @@ function renderGuide(){
 function paintRow(L,cats){
   const el=$('#L_'+L.id);if(!el)return;el.classList.toggle('on',L.on);el.classList.toggle('busy',L.state==='loading');
   const s=el.querySelector('.lname small');s.className=L.on&&L.state==='err'?'err':'';
-  s.textContent=!L.on?L.agency:L.state==='loading'?'Loading from '+L.agency+'…':L.state==='err'?`Couldn't load (${L.err}). Tap Refresh to retry.`:`${nf(L.view.length)}${L.view.length!==L.items.length?' of '+nf(L.items.length):''} shown · ${L.agency} · ${L.every<=60?'live':ago(L.at)}`;
+  s.textContent=!L.on?L.agency:L.state==='loading'?'Loading from '+L.agency+'…':L.state==='err'?`Couldn't load (${L.err}). Tap Refresh to retry.`:`${nf(L.view.length)}${L.view.length!==L.items.length?' of '+nf(L.items.length):''} shown${!L.view.length&&L.items.length&&COUNTRY!=='*'?' in '+cLabel(COUNTRY):''} · ${L.agency} · ${L.every<=60?'live':ago(L.at)}`;
   if(cats&&L.on){const cnt={};L.items.forEach(i=>{if(i.cat)cnt[i.cat]=(cnt[i.cat]||0)+1});const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,12);
     el.querySelector('[data-cats]').innerHTML=top.length>1?`<label>Show or hide types</label><div class="chips" style="margin:0">${top.map(([c,n])=>`<button class="chip${L.offCats.has(c)?' off':''}" data-c="${esc(c)}">${esc(c)}<em>${n}</em></button>`).join('')}</div>`:''}
 }
 function filterGuide(){const q=QUERY.toLowerCase();LAYERS.forEach(L=>{const hit=(CAT==='All'||L.cat===CAT)&&(!q||`${L.name} ${L.agency} ${L.desc} ${L.cat} ${L.look}`.toLowerCase().includes(q));$('#L_'+L.id).style.display=hit?'':'none'})}
+$('#csel').addEventListener('change',e=>setCountry(e.target.value));
 $('#q').addEventListener('input',e=>{QUERY=e.target.value;filterGuide()});
 $('#cats').addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(!b)return;CAT=b.dataset.cat;[...$('#cats').children].forEach(c=>c.classList.toggle('on',c===b));filterGuide()});
-$('#scenes').addEventListener('click',e=>{const b=e.target.closest('[data-scene]');if(!b)return;const want=SCENES[b.dataset.scene]||[];LAYERS.forEach(L=>setOn(L,want.includes(L.id),true));FOCUS=want[0]||null;renderTabs();renderFeed()});
+$('#scenes').addEventListener('click',e=>{const b=e.target.closest('[data-scene]');if(!b)return;const want=SCENES[b.dataset.scene]||[];if(b.dataset.scene==='World')setCountry('*');else if(want.length&&COUNTRY!=='*'&&COUNTRY!=='USA')setCountry('USA');LAYERS.forEach(L=>setOn(L,want.includes(L.id),true));FOCUS=want[0]||null;renderTabs();renderFeed()});
 $('#layers').addEventListener('click',e=>{const row=e.target.closest('.lay');if(!row)return;const L=byId[row.dataset.id];
-  if(e.target.closest('.sw')){setOn(L,!L.on);if(L.on)row.classList.add('open');return}
+  if(e.target.closest('.sw')){setOn(L,!L.on);if(L.on){row.classList.add('open');homeFor(L)}return}
   if(e.target.closest('[data-refresh]')){if(!L.on)setOn(L,true);else load(L);return}
   if(e.target.closest('[data-replay]')){replay(L,e.target.closest('[data-replay]'));return}
   const c=e.target.closest('[data-c]');if(c){const k=c.dataset.c;L.offCats.has(k)?L.offCats.delete(k):L.offCats.add(k);c.classList.toggle('off');applyFilter(L);paintRow(L);return}
@@ -743,12 +925,12 @@ function replay(L,btn){
 
 /* ───────────────────────── UI: dispatch feed + detail ───────────────────────── */
 function renderTabs(){const on=LAYERS.filter(L=>L.on);if(!on.some(L=>L.id===FOCUS))FOCUS=on[0]?.id||null;
-  $('#ftabs').innerHTML=on.map(L=>`<button class="chip${L.id===FOCUS?' on':''}" data-f="${L.id}">${L.icon} ${esc(L.name.split(' ')[0])}</button>`).join('')}
+  $('#ftabs').innerHTML=on.map(L=>`<button class="chip${L.id===FOCUS?' on':''}" data-f="${L.id}" title="${esc(L.name)}"><span class="ftn">${L.icon} ${esc(L.name)}</span></button>`).join('')}
 $('#ftabs').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;FOCUS=b.dataset.f;renderTabs();renderFeed()});
 let feedItems=[];
 function renderFeed(){
   const L=byId[FOCUS],box=$('#feed');
-  if(!L){box.innerHTML=`<div class="empty">Nothing switched on yet.<br>Pick a scene on the left, or tap anywhere on the United States for the local forecast.</div>`;$('#fsub').textContent='What the active sources are reporting right now.';return}
+  if(!L){box.innerHTML=`<div class="empty">Nothing switched on yet.<br>Pick a scene on the left, or tap anywhere on Earth for the local forecast.</div>`;$('#fsub').textContent='What the active sources are reporting right now.';return}
   $('#fsub').textContent=`${L.name} · ${L.agency}`;
   const q=$('#fq').value.toLowerCase(),key=L.sort&&SORT==='m'?L.sort:SORT;
   let a=L.view;if(q)a=a.filter(i=>`${i.t} ${i.d} ${i.cat||''}`.toLowerCase().includes(q));
@@ -761,10 +943,14 @@ $('#fq').addEventListener('input',renderFeed);
 $('#fsort').addEventListener('click',e=>{SORT=SORT==='m'?'ts':'m';e.target.textContent='Sort: '+(SORT==='m'?'biggest':'newest');renderFeed()});
 $('#dback').addEventListener('click',()=>select(null));
 
-async function forecastHTML(lat,lon){
+async function worldForecast(lat,lon){
+  const j=await J(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&current=temperature_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=4&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`),c=j.current,d=j.daily;
+  return`<h4 class="cap">Forecast · Open-Meteo</h4><div class="fc"><b>Now<br>${Math.round(c.temperature_2m)}°F</b><span>${esc(WMO[c.weather_code]||'')}. Wind ${Math.round(c.wind_speed_10m)} mph.</span></div>${d.time.map((t,i)=>`<div class="fc"><b>${esc(new Date(t+'T12:00').toLocaleDateString('en-US',{weekday:'long'}))}<br>${Math.round(d.temperature_2m_max[i])}° / ${Math.round(d.temperature_2m_min[i])}°</b><span>${esc(WMO[d.weather_code[i]]||'')}. ${d.precipitation_probability_max[i]??0}% chance of precipitation.</span></div>`).join('')}`}
+async function forecastHTML(lat,lon,world){
+  if(world)try{return await worldForecast(lat,lon)}catch(e){return`<h4 class="cap">Forecast</h4>The forecast service didn't answer. Try again shortly.`}
   try{const p=(await J(`https://api.weather.gov/points/${lat.toFixed(4)},${lon.toFixed(4)}`)).properties,f=(await J(p.forecast)).properties.periods.slice(0,4),loc=p.relativeLocation?.properties;
    return`<h4 class="cap">National Weather Service forecast${loc?` · near ${esc(loc.city)}, ${esc(loc.state)}`:''}</h4>${f.map(x=>`<div class="fc"><b>${esc(x.name)}<br>${esc(x.temperature)}°${esc(x.temperatureUnit)}</b><span>${esc(x.shortForecast)}. Wind ${esc(x.windSpeed)} ${esc(x.windDirection)}.</span></div>`).join('')}`}
-  catch(e){return`<h4 class="cap">Forecast</h4>The National Weather Service only forecasts for U.S. land and coastal waters, and this spot isn't covered.`}
+  catch(e){try{return await worldForecast(lat,lon)}catch(_){return`<h4 class="cap">Forecast</h4>No forecast service answered for this spot. Try again shortly.`}}
 }
 let detTok=0;
 function renderDetail(keepMore){
@@ -787,7 +973,7 @@ function select(L,it,doFly){
 async function fieldReport(lat,lon){
   detTok++;SEL={L:{name:'Field report',color:'#ffc66b',id:'_pt'},it:{t:'Field report',d:'A point you picked on the globe',lat,lon,c:'#ffc66b',rows:[],p:ll2v(lat,lon,1.004)}};
   panel('right',true);$('#right').classList.add('det');const tok=detTok;
-  $('#dbody').innerHTML=`<span class="tag" style="background:#ffc66b">Field report</span><h3>${Math.abs(lat).toFixed(2)}°${lat<0?'S':'N'}, ${Math.abs(lon).toFixed(2)}°${lon<0?'W':'E'}</h3><div class="sub">Click any marker for its record, or any spot in the U.S. for the forecast.</div><div class="more" id="dmore">Asking the National Weather Service…</div>`;
+  $('#dbody').innerHTML=`<span class="tag" style="background:#ffc66b">Field report</span><h3>${Math.abs(lat).toFixed(2)}°${lat<0?'S':'N'}, ${Math.abs(lon).toFixed(2)}°${lon<0?'W':'E'}</h3><div class="sub">Click any marker for its record, or any spot on Earth for the forecast.</div><div class="more" id="dmore">Asking the National Weather Service…</div>`;
   const h=await forecastHTML(lat,lon);if(tok===detTok&&$('#dmore'))$('#dmore').innerHTML=h;
 }
 let toastT;const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',3200)};
@@ -867,7 +1053,7 @@ function renderLog(){$('#alog').innerHTML=LOG.length?LOG.map((e,i)=>`<button cla
 $('#alog').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){const x=LOG[+b.dataset.i];if(x.it)showEvent(x.L,x.it)}});
 function showEvent(L,it){if(!L.on)setOn(L,true);FOCUS=L.id;renderTabs();renderFeed();select(L,it,true)}
 function onEvents(L,fresh,force){
-  const c=CFG[L.id];if(!c)return;const lvl=k=>L.metric?L.metric.stops[c[k]||0]:-Infinity,ok=(it,k,lv)=>c[k]&&(force||it.m>=lvl(lv));
+  const c=CFG[L.id];if(!c)return;if(!force)fresh=fresh.filter(it=>inC(L,it));if(!fresh.length)return;const lvl=k=>L.metric?L.metric.stops[c[k]||0]:-Infinity,ok=(it,k,lv)=>c[k]&&(force||it.m>=lvl(lv));
   fresh=[...fresh].sort((a,b)=>b.m-a.m);const told=fresh.filter(it=>ok(it,'notify','nMin'));
   told.slice(0,3).forEach(it=>note(L,it,it.t));if(told.length>3)note(L,null,`${told.length-3} more new ${L.name.toLowerCase()}`);
   const z=fresh.find(it=>ok(it,'zoom','zMin')),sp=fresh.filter(it=>ok(it,'speak','sMin')).slice(0,2);
@@ -879,7 +1065,7 @@ const speakable=s=>s.replace(/\bkm\b/g,'kilometers').replace(/\bmi\b/g,'miles').
 /* speech queue: ElevenLabs when a key is saved, otherwise the device voice */
 const audio=new Audio,Q=[];let talking=false,elWarned=false;
 const unlockAudio=()=>{try{audio.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';audio.play().catch(()=>{})}catch(e){}};
-function say(text,onStart){Q.push({text,onStart});if(Q.length>5)Q.splice(0,Q.length-5);if(!talking)pump()}
+function say(text,onStart){if(VO.sass)text=text.replace(/[\s.!?,]+$/,'')+', motherfucker.';Q.push({text,onStart});if(Q.length>5)Q.splice(0,Q.length-5);if(!talking)pump()}
 async function pump(){talking=true;while(Q.length){const{text,onStart}=Q.shift();try{onStart&&onStart()}catch(e){}
     try{if(VO.key)await elSpeak(text);else await devSpeak(text)}catch(e){if(VO.key&&!elWarned){elWarned=true;toast(`ElevenLabs couldn't speak (${e.message}). Using your device voice instead.`);$('#xiStat').textContent='Last ElevenLabs error: '+e.message}try{await devSpeak(text)}catch(_){}}}
   talking=false}
@@ -894,13 +1080,19 @@ async function xiConnect(){
   try{const m=(await(await xi('/v1/models')).json()).filter(x=>x.can_do_text_to_speech!==false),pick=m.find(x=>/flash/.test(x.model_id))||m.find(x=>/turbo/.test(x.model_id))||m[0];if(pick){VO.model=pick.model_id;msg.push('model '+pick.model_id)}}catch(e){}
   store('allglobe.voice',VO);$('#xiStat').textContent='Key saved in this browser: '+msg.join(', ')+'. Press Test voice to confirm it speaks.';
 }
-$('#xiGo').onclick=xiConnect;$('#xiVoice').onchange=e=>{VO.voice=e.target.value;store('allglobe.voice',VO)};
+$('#xiGo').onclick=xiConnect;$('#xiSass').checked=!!VO.sass;$('#xiSass').onchange=e=>{VO.sass=e.target.checked;store('allglobe.voice',VO)};$('#xiVoice').onchange=e=>{VO.voice=e.target.value;store('allglobe.voice',VO)};
 $('#xiTest').onclick=()=>{unlockAudio();elWarned=false;say('This is All Globe. Magnitude 4.6 earthquake, 12 kilometers north of the lookout tower.')};
 $('#xiStop').onclick=()=>{Q.length=0;try{audio.pause();speechSynthesis.cancel()}catch(e){}};
 $('#ntest').onclick=()=>{unlockAudio();const L=EVL.find(L=>watching(L)&&L.items.length);if(!L){toast(EVL.some(watching)?'Still loading that source. Try again in a few seconds.':'Tick Notify, Zoom, or Read aloud on at least one source first.');return}
   onEvents(L,[[...L.items].sort((a,b)=>b.m-a.m)[0]],true)};
 if(VO.key){$('#xiKey').value=VO.key;$('#xiStat').textContent='An ElevenLabs key is saved in this browser.';if(VO.voice)$('#xiVoice').innerHTML=`<option value="${esc(VO.voice)}">Saved voice</option>`}
 renderAlerts();nstat();EVL.forEach(poll);
+
+/* ───────────────────────── update check ───────────────────────── */
+const BUILD='20261204045154';
+async function checkUpdate(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=/const BUILD\s*=\s*'([^']+)'/.exec(t);if(m&&m[1]!==BUILD)$('#bUpd').style.display='block'}catch(e){}}
+$('#bUpd').onclick=()=>{location.replace(location.pathname+'?v='+Date.now()+location.hash)};
+setInterval(checkUpdate,180e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 
 /* ───────────────────────── vitals ───────────────────────── */
 async function vitals(){
@@ -928,6 +1120,7 @@ function boot(){
   renderGuide();const h=new URLSearchParams(location.hash.slice(1));let on=h.get('on');if(on==null){try{on=localStorage.getItem('allglobe.on')}catch(e){}}
   const ids=on==null?SCENES['Hazards now']:on.split(',').filter(i=>byId[i]);ids.forEach(i=>setOn(byId[i],true,true));FOCUS=ids[0]||null;
   try{if(h.get('borders')||localStorage.getItem('allglobe.borders'))setBorders(true)}catch(e){}
+  if(h.get('c')){COUNTRY=h.get('c');$('#csel').value=COUNTRY;buildMask();refilter()}
   if(h.get('sun')==='live')$('#bSun').click();
   if(h.get('at')){const[a,o,d]=h.get('at').split(',').map(Number);if(isFinite(a)&&isFinite(o)){cam.tLat=cam.lat=a;cam.tLon=cam.lon=o;cam.tDist=cam.dist=d||3;spin=false;$('#bSpin').classList.remove('on')}}
   if(h.get('alerts')){h.get('alerts').split(',').forEach(i=>{if(EV[i])CFG[i]={notify:true,zoom:true,speak:true}});renderAlerts();EVL.forEach(poll)}
