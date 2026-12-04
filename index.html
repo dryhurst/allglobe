@@ -237,6 +237,7 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
       <span class="cap">Read-aloud voice · ElevenLabs</span>
       <p>Events are read in an ElevenLabs voice. Pick the voice below; no key or sign-in is needed. If ElevenLabs can't be reached, your device's built-in voice is used.</p>
       <div class="r"><select id="xiVoice" aria-label="Read-aloud voice"><option value="">Default voice</option></select></div>
+      <div class="r"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input id="xiMf" type="checkbox">Muthafucka <small style="opacity:.7">ends every read-out with it</small></label></div>
       <p id="xiStat"></p><button class="mini" id="xiTest">Test voice</button><button class="mini" id="xiStop">Stop speaking</button>
     </div>
     <div class="vbox"><span class="cap">Recent alerts</span><div id="alog"><p>Nothing yet. New events will be listed here.</p></div></div>
@@ -1105,7 +1106,7 @@ const devSpeak=text=>new Promise(res=>{if(!('speechSynthesis'in window))return r
 async function xi(path,opt){const r=await fetch(RELAY+path,opt);if(!r.ok){let m='HTTP '+r.status;try{m=(await r.json()).error||m}catch(e){}throw new Error(m)}return r}
 const clip=async(text,voice)=>(await xi('/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text.slice(0,500),voice:voice||undefined})})).blob();
 const playClip=async blob=>{const url=URL.createObjectURL(blob);try{await new Promise((res,rej)=>{audio.onended=res;audio.onerror=()=>rej(new Error('audio playback failed'));audio.src=url;audio.play().catch(rej);setTimeout(res,60000)})}finally{URL.revokeObjectURL(url)}};
-async function elSpeak(text){await playClip(await clip(text,VO.voice))}
+async function elSpeak(text){await playClip(await clip(VO.mf?text.replace(/[\s.!?,;:]+$/,'')+', muthaFUCKA.':text,VO.voice))}
 async function xiConnect(){
   delete VO.key;delete VO.model;$('#xiStat').textContent='Loading voices…';
   try{const j=await(await xi('/voices')).json(),v=j.voices;if(!v.some(x=>x.id===VO.voice))VO.voice=v[0]?.id;
@@ -1115,7 +1116,7 @@ async function xiConnect(){
   catch(e){$('#xiStat').textContent=`Couldn't load the ElevenLabs voices (${e.message}). Your device voice will be used.`}
   store('allglobe.voice',VO);
 }
-$('#xiVoice').onchange=e=>{VO.voice=e.target.value;store('allglobe.voice',VO)};
+$('#xiVoice').onchange=e=>{VO.voice=e.target.value;store('allglobe.voice',VO)};$('#xiMf').checked=!!VO.mf;$('#xiMf').onchange=e=>{VO.mf=e.target.checked;store('allglobe.voice',VO)};
 $('#xiTest').onclick=()=>{unlockAudio();elWarned=false;say('This is All Globe. Magnitude 4.6 earthquake, 12 kilometers north of the lookout tower.')};
 $('#xiStop').onclick=()=>{Q.length=0;try{audio.pause();speechSynthesis.cancel()}catch(e){}};
 $('#ntest').onclick=()=>{unlockAudio();const L=EVL.find(L=>watching(L)&&L.items.length);if(!L){toast(EVL.some(watching)?'Still loading that source. Try again in a few seconds.':'Tick Notify, Zoom, or Read aloud on at least one source first.');return}
@@ -1124,7 +1125,7 @@ xiConnect();
 renderAlerts();nstat();EVL.forEach(poll);
 
 /* ───────────────────────── update check ───────────────────────── */
-const BUILD='20261204060930';
+const BUILD='20261204061309';
 async function checkUpdate(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=/const BUILD\s*=\s*'([^']+)'/.exec(t);if(m&&m[1]!==BUILD)$('#bUpd').style.display='block'}catch(e){}}
 $('#bUpd').onclick=()=>{location.replace(location.pathname+'?v='+Date.now()+location.hash)};
 setInterval(checkUpdate,180e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
