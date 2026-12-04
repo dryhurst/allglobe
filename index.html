@@ -198,7 +198,7 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
   <button class="x" data-close="left" aria-label="Close field guide">×</button>
   <div class="phead">
     <h2>Field guide</h2>
-    <p>Switch on a source. Every one is live, public, and keyless.</p>
+    <p>Switch on a source. They're live, public, and keyless.</p>
     <input id="q" type="search" placeholder="Search sources…  ( / )" autocomplete="off">
     <div class="chips" id="scenes"></div>
     <div class="chips" id="cats"></div>
@@ -1090,7 +1090,7 @@ if(VO.key){$('#xiKey').value=VO.key;$('#xiStat').textContent='An ElevenLabs key 
 renderAlerts();nstat();EVL.forEach(poll);
 
 /* ───────────────────────── update check ───────────────────────── */
-const BUILD='20261204050017';
+const BUILD='20261204050104';
 async function checkUpdate(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=/const BUILD\s*=\s*'([^']+)'/.exec(t);if(m&&m[1]!==BUILD)$('#bUpd').style.display='block'}catch(e){}}
 $('#bUpd').onclick=()=>{location.replace(location.pathname+'?v='+Date.now()+location.hash)};
 setInterval(checkUpdate,180e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
