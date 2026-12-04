@@ -1077,7 +1077,7 @@ async function elSpeak(text,voice){const r=await xi(`/v1/text-to-speech/${encode
 async function xiConnect(){
   VO.key=$('#xiKey').value.trim();elWarned=false;if(!VO.key){delete VO.voice;store('allglobe.voice',VO);$('#xiStat').textContent='No key saved. Using your device voice.';return}
   $('#xiStat').textContent='Connecting to ElevenLabs…';let msg=[];
-  try{const j=await(await xi('/v1/voices')).json();$('#xiVoice').innerHTML=j.voices.map(v=>`<option value="${esc(v.voice_id)}"${v.voice_id===VO.voice?' selected':''}>${esc(v.name)}${v.labels?.accent?' · '+esc(v.labels.accent):''}</option>`).join('');VO.voice=$('#xiVoice').value;$('#xiVoice2').innerHTML='<option value="">Same as main voice</option>'+j.voices.map(v=>`<option value="${esc(v.voice_id)}"${v.voice_id===VO.voice2?' selected':''}>${esc(v.name)}</option>`).join('');msg.push(`${j.voices.length} voices loaded`)}catch(e){msg.push(`couldn't list voices (${e.message}), so the default voice will be used`)}
+  try{const j=await(await xi('/v1/voices')).json();$('#xiVoice').innerHTML=j.voices.map(v=>`<option value="${esc(v.voice_id)}"${v.voice_id===VO.voice?' selected':''}>${esc(v.name)}${v.labels?.accent?' · '+esc(v.labels.accent):''}</option>`).join('');VO.voice=$('#xiVoice').value;if(!VO.voice2){const s=j.voices.find(v=>v.name==='SLJ, MF');if(s)VO.voice2=s.voice_id}$('#xiVoice2').innerHTML='<option value="">Same as main voice</option>'+j.voices.map(v=>`<option value="${esc(v.voice_id)}"${v.voice_id===VO.voice2?' selected':''}>${esc(v.name)}</option>`).join('');msg.push(`${j.voices.length} voices loaded`)}catch(e){msg.push(`couldn't list voices (${e.message}), so the default voice will be used`)}
   try{const m=(await(await xi('/v1/models')).json()).filter(x=>x.can_do_text_to_speech!==false),pick=m.find(x=>/flash/.test(x.model_id))||m.find(x=>/turbo/.test(x.model_id))||m[0];if(pick){VO.model=pick.model_id;msg.push('model '+pick.model_id)}}catch(e){}
   store('allglobe.voice',VO);$('#xiStat').textContent='Key saved in this browser: '+msg.join(', ')+'. Press Test voice to confirm it speaks.';
 }
@@ -1090,7 +1090,7 @@ if(VO.key){$('#xiKey').value=VO.key;$('#xiStat').textContent='An ElevenLabs key 
 renderAlerts();nstat();EVL.forEach(poll);
 
 /* ───────────────────────── update check ───────────────────────── */
-const BUILD='20261204045511';
+const BUILD='20261204045900';
 async function checkUpdate(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=/const BUILD\s*=\s*'([^']+)'/.exec(t);if(m&&m[1]!==BUILD)$('#bUpd').style.display='block'}catch(e){}}
 $('#bUpd').onclick=()=>{location.replace(location.pathname+'?v='+Date.now()+location.hash)};
 setInterval(checkUpdate,180e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
