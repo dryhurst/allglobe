@@ -238,8 +238,7 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
       <p>Paste your ElevenLabs API key to hear events in an ElevenLabs voice. It is saved only in this browser and sent only to ElevenLabs. Without a key, your device's built-in voice is used.</p>
       <div class="r"><input id="xiKey" type="password" placeholder="ElevenLabs API key" autocomplete="off"><button class="mini" id="xiGo" style="margin:0">Connect</button></div>
       <div class="r"><select id="xiVoice"><option value="">Default voice</option></select></div>
-      <div class="aline"><label style="width:auto"><input type="checkbox" id="xiSass">Attitude mode: end every read-out with "motherfucker"</label></div>
-      <div class="r"><select id="xiVoice2" aria-label="Catchphrase voice"><option value="">Catchphrase voice: same as main (press Connect to choose)</option></select></div>
+            <div class="r"><select id="xiVoice2" aria-label="Catchphrase voice"><option value="">Catchphrase voice: none (press Connect to choose)</option></select></div>
       <p id="xiStat"></p><button class="mini" id="xiTest">Test voice</button><button class="mini" id="xiStop">Stop speaking</button>
     </div>
     <div class="vbox"><span class="cap">Recent alerts</span><div id="alog"><p>Nothing yet. New events will be listed here.</p></div></div>
@@ -1066,7 +1065,7 @@ const speakable=s=>s.replace(/\bkm\b/g,'kilometers').replace(/\bmi\b/g,'miles').
 /* speech queue: ElevenLabs when a key is saved, otherwise the device voice */
 const audio=new Audio,Q=[];let talking=false,elWarned=false;
 const unlockAudio=()=>{try{audio.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';audio.play().catch(()=>{})}catch(e){}};
-function say(text,onStart){if(VO.sass&&VO.key&&VO.voice2&&VO.voice2!==VO.voice){Q.push({text,onStart},{text:'Motherfucker.',voice:VO.voice2})}else{if(VO.sass)text=text.replace(/[\s.!?,]+$/,'')+', motherfucker.';Q.push({text,onStart})}if(Q.length>10)Q.splice(0,Q.length-10);if(!talking)pump()}
+function say(text,onStart){Q.push({text,onStart});if(VO.key&&VO.voice2)Q.push({text:'Motherfucker.',voice:VO.voice2});if(Q.length>10)Q.splice(0,Q.length-10);if(!talking)pump()}
 async function pump(){talking=true;while(Q.length){const{text,onStart,voice}=Q.shift();try{onStart&&onStart()}catch(e){}
     try{if(VO.key)await elSpeak(text,voice);else await devSpeak(text)}catch(e){if(VO.key&&!elWarned){elWarned=true;toast(`ElevenLabs couldn't speak (${e.message}). Using your device voice instead.`);$('#xiStat').textContent='Last ElevenLabs error: '+e.message}try{await devSpeak(text)}catch(_){}}}
   talking=false}
@@ -1077,11 +1076,11 @@ async function elSpeak(text,voice){const r=await xi(`/v1/text-to-speech/${encode
 async function xiConnect(){
   VO.key=$('#xiKey').value.trim();elWarned=false;if(!VO.key){delete VO.voice;store('allglobe.voice',VO);$('#xiStat').textContent='No key saved. Using your device voice.';return}
   $('#xiStat').textContent='Connecting to ElevenLabs…';let msg=[];
-  try{const j=await(await xi('/v1/voices')).json();$('#xiVoice').innerHTML=j.voices.map(v=>`<option value="${esc(v.voice_id)}"${v.voice_id===VO.voice?' selected':''}>${esc(v.name)}${v.labels?.accent?' · '+esc(v.labels.accent):''}</option>`).join('');VO.voice=$('#xiVoice').value;if(!VO.voice2){const s=j.voices.find(v=>v.name==='SLJ, MF');if(s)VO.voice2=s.voice_id}$('#xiVoice2').innerHTML='<option value="">Same as main voice</option>'+j.voices.map(v=>`<option value="${esc(v.voice_id)}"${v.voice_id===VO.voice2?' selected':''}>${esc(v.name)}</option>`).join('');msg.push(`${j.voices.length} voices loaded`)}catch(e){msg.push(`couldn't list voices (${e.message}), so the default voice will be used`)}
+  try{const j=await(await xi('/v1/voices')).json();$('#xiVoice').innerHTML=j.voices.map(v=>`<option value="${esc(v.voice_id)}"${v.voice_id===VO.voice?' selected':''}>${esc(v.name)}${v.labels?.accent?' · '+esc(v.labels.accent):''}</option>`).join('');VO.voice=$('#xiVoice').value;if(!VO.voice2){const s=j.voices.find(v=>v.name==='SLJ, MF');if(s)VO.voice2=s.voice_id}$('#xiVoice2').innerHTML='<option value="">No catchphrase</option>'+j.voices.map(v=>`<option value="${esc(v.voice_id)}"${v.voice_id===VO.voice2?' selected':''}>${esc(v.name)}</option>`).join('');msg.push(`${j.voices.length} voices loaded`)}catch(e){msg.push(`couldn't list voices (${e.message}), so the default voice will be used`)}
   try{const m=(await(await xi('/v1/models')).json()).filter(x=>x.can_do_text_to_speech!==false),pick=m.find(x=>/flash/.test(x.model_id))||m.find(x=>/turbo/.test(x.model_id))||m[0];if(pick){VO.model=pick.model_id;msg.push('model '+pick.model_id)}}catch(e){}
   store('allglobe.voice',VO);$('#xiStat').textContent='Key saved in this browser: '+msg.join(', ')+'. Press Test voice to confirm it speaks.';
 }
-$('#xiGo').onclick=xiConnect;$('#xiSass').checked=!!VO.sass;$('#xiSass').onchange=e=>{VO.sass=e.target.checked;store('allglobe.voice',VO)};$('#xiVoice2').onchange=e=>{VO.voice2=e.target.value;store('allglobe.voice',VO)};if(VO.voice2)$('#xiVoice2').innerHTML=`<option value="${esc(VO.voice2)}">Saved catchphrase voice</option>`;$('#xiVoice').onchange=e=>{VO.voice=e.target.value;store('allglobe.voice',VO)};
+$('#xiGo').onclick=xiConnect;$('#xiVoice2').onchange=e=>{VO.voice2=e.target.value;store('allglobe.voice',VO)};if(VO.voice2)$('#xiVoice2').innerHTML=`<option value="${esc(VO.voice2)}">Saved catchphrase voice</option>`;$('#xiVoice').onchange=e=>{VO.voice=e.target.value;store('allglobe.voice',VO)};
 $('#xiTest').onclick=()=>{unlockAudio();elWarned=false;say('This is All Globe. Magnitude 4.6 earthquake, 12 kilometers north of the lookout tower.')};
 $('#xiStop').onclick=()=>{Q.length=0;try{audio.pause();speechSynthesis.cancel()}catch(e){}};
 $('#ntest').onclick=()=>{unlockAudio();const L=EVL.find(L=>watching(L)&&L.items.length);if(!L){toast(EVL.some(watching)?'Still loading that source. Try again in a few seconds.':'Tick Notify, Zoom, or Read aloud on at least one source first.');return}
@@ -1090,7 +1089,7 @@ if(VO.key){$('#xiKey').value=VO.key;$('#xiStat').textContent='An ElevenLabs key 
 renderAlerts();nstat();EVL.forEach(poll);
 
 /* ───────────────────────── update check ───────────────────────── */
-const BUILD='20261204050104';
+const BUILD='20261204050246';
 async function checkUpdate(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=/const BUILD\s*=\s*'([^']+)'/.exec(t);if(m&&m[1]!==BUILD)$('#bUpd').style.display='block'}catch(e){}}
 $('#bUpd').onclick=()=>{location.replace(location.pathname+'?v='+Date.now()+location.hash)};
 setInterval(checkUpdate,180e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
