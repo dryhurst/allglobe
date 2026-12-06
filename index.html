@@ -137,7 +137,12 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
 .vbox .r{display:flex;gap:8px;margin:7px 0}
 .vbox .mini{margin:4px 8px 0 0}
 #notes{position:fixed;z-index:8;top:74px;left:50%;transform:translateX(-50%);width:min(360px,calc(100vw - 20px));display:flex;flex-direction:column;gap:8px;pointer-events:none}
-.note{pointer-events:auto;text-align:left;padding:10px 14px;border-left:4px solid var(--orange);animation:drop .35s cubic-bezier(.2,.8,.2,1)}
+.note{pointer-events:auto;position:relative;border-left:4px solid var(--orange);animation:drop .35s cubic-bezier(.2,.8,.2,1)}
+.note .nb{display:block;width:100%;text-align:left;padding:10px 46px 10px 14px}
+.note .nx,.lx{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:rgba(10,4,18,.45);font-size:18px;line-height:1;color:var(--dim)}
+.note .nx{position:absolute;top:8px;right:8px;z-index:1}
+.note .nx:hover,.lx:hover{color:#fff;border-color:var(--orange);background:var(--orange)}
+.lrow2{display:flex;align-items:center;gap:6px}.lrow2 .fitem{flex:1;min-width:0}
 .note b{display:block;font-size:13px} .note small{color:var(--dim);display:block}
 .note em{font:600 9.5px/1 var(--disp);letter-spacing:.18em;text-transform:uppercase;color:var(--gold);font-style:normal;display:block;margin-bottom:4px}
 @keyframes drop{from{transform:translateY(-14px);opacity:0}}
@@ -170,6 +175,8 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
   #brand{padding:10px 10px 7px} #brand b{font-size:13px;letter-spacing:.16em}
   .tbtn{padding:11px 9px 8px;letter-spacing:.08em;font-size:10.5px}
   .panel{top:auto;left:10px!important;right:10px!important;width:auto;height:50vh;bottom:74px}
+  #left,#alerts{top:var(--ptop,112px);height:auto}
+  #notes,#toast{top:var(--ptop,112px)}
   #left.shut,#right.shut,#alerts.shut{transform:translateY(115%)}
   #dock{bottom:10px;left:10px;right:10px;transform:none;justify-content:flex-start}
   #ridges{height:16vh}
@@ -241,7 +248,7 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
       <div class="r"><select id="xiVoice" aria-label="Read-aloud voice"><option value="">Default voice</option></select></div>
       <p id="xiStat"></p><button class="mini" id="xiTest">Test voice</button><button class="mini" id="xiStop">Stop speaking</button><button class="mini" id="xiPlans" style="display:none">See plans</button>
     </div>
-    <div class="vbox"><span class="cap">Recent alerts</span><div id="alog"><p>Nothing yet. New events will be listed here.</p></div></div>
+    <div class="vbox"><span class="cap">Recent alerts</span><button class="mini" id="alogClear" style="display:none;float:right;margin:-4px 0 0">Clear all</button><div id="alog"><p>Nothing yet. New events will be listed here.</p></div></div>
   </div>
 </aside>
 <div id="notes"></div>
@@ -681,7 +688,8 @@ LAYERS.forEach(L=>Object.assign(L,{on:false,items:[],view:[],state:'idle',min:0,
 const EV={quakes:{n:'earthquake',say:it=>it.t.replace(/^M /,'Magnitude ').replace(':',' earthquake,')},
  volcanoes:{n:'volcano alert',key:it=>it.id+it.cat,skip:it=>it.cat==='Normal',say:it=>`Volcano alert. ${it.t} is now at ${it.cat.replace(' / ',', aviation code ')}.`},
  eonet:{n:'natural event'},fires:{n:'wildfire incident',say:it=>`New ${it.cat.toLowerCase()}: ${it.t}. ${it.d.split(' · ').slice(1).join(', ')}.`},
- alerts:{n:'weather alert',say:it=>`${it.t}, from the National Weather Service office ${it.d.split(' · ')[0].replace('NWS ','').split('').join(' ')}.`},
+ alerts:{n:'weather alert',alt:async it=>{if(!/tornado/i.test(it.t))return null;let w='';try{w=nwsWhere((await J(it.raw.api)).properties.areaDesc||'')}catch(e){}
+   return{n:'tornado alert',t:w||it.t,d:it.t+' · '+it.d,say:`New tornado alert${w?'. '+w:''}. ${it.t}.`}},say:it=>`${it.t}, from the National Weather Service office ${it.d.split(' · ')[0].replace('NWS ','').split('').join(' ')}.`},
  spc:{n:'storm outlook',key:it=>it.id+it.ts,say:it=>`The Storm Prediction Center has issued a ${it.t} area.`},
  cyclones:{n:'cyclone advisory',key:it=>it.id+it.ts,skip:it=>!it.paths,say:it=>`New advisory for ${it.t.trim()}. ${it.d.replace(' · ',', with ').replace(' kt',' knot')}.`},
  floods:{n:'river flood',key:it=>it.id+it.cat,say:it=>`${it.t} has reached ${it.cat.toLowerCase()} flood stage.`},
@@ -694,6 +702,11 @@ const EV={quakes:{n:'earthquake',say:it=>it.t.replace(/^M /,'Magnitude ').replac
  uaraid:{n:'air raid alert in Ukraine',key:it=>it.id+it.cat+(it.m?it.ts:''),skip:it=>!it.m,say:it=>`Air raid alert in ${it.t}, Ukraine.`},
  nswfires:{n:'bush fire incident',key:it=>it.id+it.cat,say:it=>`Bush fire in New South Wales. ${it.t}. ${it.cat}.`},
  fema:{n:'disaster declaration',say:it=>`New federal disaster declaration. ${it.t}. ${it.d.split(' · ').slice(0,2).join(', ')}.`}};
+/* a tornado alert is announced by where it is: "Franklin, LA; Madison, LA; Tensas, LA" becomes "Franklin, Madison, and Tensas in Louisiana" */
+const STN={AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',DC:'the District of Columbia',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',PR:'Puerto Rico',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming'};
+const nwsWhere=s=>{const by=new Map;s.split(';').map(x=>x.trim()).filter(Boolean).forEach(x=>{const m=/^(.*),\s*([A-Z]{2})$/.exec(x),st=m?STN[m[2]]||m[2]:'';by.has(st)||by.set(st,[]);by.get(st).push(m?m[1]:x)});
+  return[...by].map(([st,a])=>{const l=a.length>4?[...a.slice(0,3),`${a.length-3} more`]:a;return(l.length>2?l.slice(0,-1).join(', ')+', and '+l.at(-1):l.join(' and '))+(st?' in '+st:'')}).join('; ')};
+const label=async(L,it)=>{const E=EV[L.id];let a=null;if(it&&E.alt)try{a=await E.alt(it)}catch(e){}return a||{n:E.n,t:it?.t,d:it?.d||''}};
 
 /* ───────────────────────── renderer + globe ───────────────────────── */
 const canvas=$('#gl'),renderer=new THREE.WebGLRenderer({canvas,antialias:true});
@@ -1027,6 +1040,7 @@ function fly(lat,lon,dist){cam.tLat=lat;let d=((lon-cam.tLon)%360+540)%360-180;c
 const small=()=>innerWidth<=720;let sheet=false;const sheetOpen=()=>small()&&!['left','right','alerts'].every(i=>$('#'+i).classList.contains('shut'));
 function resize(){W=innerWidth;H=innerHeight;renderer.setSize(W,H,false);camera.aspect=W/H;camera.fov=W/H<1.15?2*Math.atan(Math.tan(20*D2R)*1.15/(W/H))/D2R:40;sheet=sheetOpen();camera.setViewOffset(W,H,0,H*(sheet?.2:.045),W,H);camera.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
+const ptop=()=>document.documentElement.style.setProperty('--ptop',Math.round($('#top').getBoundingClientRect().bottom+8)+'px');addEventListener('resize',ptop);ptop();setTimeout(ptop,1500);
 const ptrs=new Map;let dragged=0,pinch=0,mouse=null,hover=null;
 canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);dragged=0;canvas.classList.add('drag');if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1])}});
 canvas.addEventListener('pointermove',e=>{mouse=[e.clientX,e.clientY];const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];ptrs.set(e.pointerId,[e.clientX,e.clientY]);
@@ -1115,21 +1129,26 @@ $('#nperm').onclick=askPerm;
 try{navigator.serviceWorker?.register('sw.js').catch(()=>{})}catch(e){}
 async function sysNotify(title,body,tag){if(!('Notification'in window)||Notification.permission!=='granted')return;
   try{const n=new Notification(title,{body,tag});n.onclick=()=>{window.focus();n.close()}}catch(e){try{const r=await navigator.serviceWorker.getRegistration();r&&r.showNotification(title,{body,tag})}catch(_){}}}
-function note(L,it,title){
-  LOG.unshift({L,it,title,at:Date.now()});LOG.length=Math.min(LOG.length,60);renderLog();
-  const b=document.createElement('button');b.className='note glass';b.style.borderLeftColor=it?.c||L.color;b.innerHTML=`<em>New ${esc(EV[L.id].n)}</em><b>${esc(title)}</b><small>${esc(it?.d||'')}</small>`;
-  b.onclick=()=>{b.remove();if(it)showEvent(L,it)};$('#notes').prepend(b);while($('#notes').children.length>4)$('#notes').lastChild.remove();setTimeout(()=>b.remove(),12000);
-  sysNotify(`New ${EV[L.id].n}`,title+(it?.d?'\n'+it.d:''),L.id+(it?.id||''));
+function note(L,it,title,a){
+  a=a||{n:EV[L.id].n,d:it?.d||''};const sub=a.n===EV[L.id].n?L.name:a.n[0].toUpperCase()+a.n.slice(1);
+  LOG.unshift({L,it,title,sub,at:Date.now()});LOG.length=Math.min(LOG.length,60);renderLog();
+  const b=document.createElement('div');b.className='note glass';b.style.borderLeftColor=it?.c||L.color;b.innerHTML=`<button class="nx" aria-label="Dismiss this alert">×</button><button class="nb"><em>New ${esc(a.n)}</em><b>${esc(title)}</b><small>${esc(a.d||'')}</small></button>`;
+  b.querySelector('.nb').onclick=()=>{b.remove();if(it)showEvent(L,it)};b.querySelector('.nx').onclick=()=>b.remove();
+  let x0=null;b.addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});b.addEventListener('touchmove',e=>{if(x0==null)return;const dx=e.touches[0].clientX-x0;b.style.transform=`translateX(${dx}px)`;b.style.opacity=Math.max(.2,1-Math.abs(dx)/200)},{passive:true});
+  b.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>80)b.remove();else{b.style.transform='';b.style.opacity=''}});
+  $('#notes').prepend(b);while($('#notes').children.length>4)$('#notes').lastChild.remove();setTimeout(()=>b.remove(),20000);
+  sysNotify(`New ${a.n}`,title+(a.d?'\n'+a.d:''),L.id+(it?.id||''));
 }
-function renderLog(){$('#alog').innerHTML=LOG.length?LOG.map((e,i)=>`<button class="fitem" data-i="${i}" style="padding-left:0;padding-right:0"><i style="background:${e.it?.c||e.L.color}"></i><div><b>${esc(e.title)}</b><small>${esc(e.L.name)} · ${esc(ago(e.at))}</small></div></button>`).join(''):'<p>Nothing yet. New events will be listed here.</p>'}
-$('#alog').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){const x=LOG[+b.dataset.i];if(x.it)showEvent(x.L,x.it)}});
+function renderLog(){$('#alogClear').style.display=LOG.length?'':'none';$('#alog').innerHTML=LOG.length?LOG.map((e,i)=>`<div class="lrow2"><button class="fitem" data-i="${i}" style="padding-left:0;padding-right:0"><i style="background:${e.it?.c||e.L.color}"></i><div><b>${esc(e.title)}</b><small>${esc(e.sub)} · ${esc(ago(e.at))}</small></div></button><button class="lx" data-x="${i}" aria-label="Dismiss this alert">×</button></div>`).join(''):'<p>Nothing yet. New events will be listed here.</p>'}
+$('#alogClear').onclick=()=>{LOG.length=0;$('#notes').replaceChildren();renderLog()};
+$('#alog').addEventListener('click',e=>{const x=e.target.closest('[data-x]');if(x){LOG.splice(+x.dataset.x,1);renderLog();return}const b=e.target.closest('[data-i]');if(b){const x=LOG[+b.dataset.i];if(x.it)showEvent(x.L,x.it)}});
 function showEvent(L,it){if(!L.on)setOn(L,true);FOCUS=L.id;renderTabs();renderFeed();select(L,it,true)}
 function onEvents(L,fresh,force){
   const c=CFG[L.id];if(!c)return;if(!force)fresh=fresh.filter(it=>inC(L,it));if(!fresh.length)return;const lvl=k=>L.metric?L.metric.stops[c[k]||0]:-Infinity,ok=(it,k,lv)=>c[k]&&(force||it.m>=lvl(lv));
   fresh=[...fresh].sort((a,b)=>b.m-a.m);const told=fresh.filter(it=>ok(it,'notify','nMin'));
-  told.slice(0,3).forEach(it=>note(L,it,it.t));if(told.length>3)note(L,null,`${told.length-3} more new ${L.name.toLowerCase()}`);
+  told.slice(0,3).forEach(it=>label(L,it).then(a=>note(L,it,a.t,a)));if(told.length>3)note(L,null,`${told.length-3} more new ${L.name.toLowerCase()}`);
   const z=fresh.find(it=>ok(it,'zoom','zMin')),sp=fresh.filter(it=>ok(it,'speak','sMin')).slice(0,2);
-  sp.forEach(it=>say(speakable(EV[L.id].say?EV[L.id].say(it):`New ${EV[L.id].n}: ${it.t}. ${(it.d||'').replace(/ · /g,'. ')}`),it===z?()=>showEvent(L,it):null));
+  sp.forEach(it=>label(L,it).then(a=>say(speakable(a.say||(EV[L.id].say?EV[L.id].say(it):`New ${EV[L.id].n}: ${it.t}. ${(it.d||'').replace(/ · /g,'. ')}`)),it===z?()=>showEvent(L,it):null)));
   if(z&&!sp.includes(z))showEvent(L,z);
 }
 const COMPASS={N:'north',S:'south',E:'east',W:'west',NE:'northeast',NW:'northwest',SE:'southeast',SW:'southwest',NNE:'north-northeast',ENE:'east-northeast',ESE:'east-southeast',SSE:'south-southeast',SSW:'south-southwest',WSW:'west-southwest',WNW:'west-northwest',NNW:'north-northwest'};
@@ -1165,8 +1184,8 @@ if(NATIVE)$('#alerts .phead p').insertAdjacentText('beforeend',' Notifications a
 applyPlan();nstat();EVL.forEach(poll);
 
 /* ───────────────────────── update check ───────────────────────── */
-const BUILD='20261206033051';
-async function checkUpdate(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=/const BUILD\s*=\s*'([^']+)'/.exec(t);if(m&&m[1]!==BUILD)$('#bUpd').style.display='block'}catch(e){}}
+const BUILD='20261206114545';
+async function checkUpdate(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=/const BUILD\s*=\s*'([^']+)'/.exec(t);if(m&&m[1]!==BUILD){$('#bUpd').style.display='block';ptop()}}catch(e){}}
 $('#bUpd').onclick=()=>{location.replace(location.pathname+'?v='+Date.now()+location.hash)};
 setInterval(checkUpdate,180e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 
