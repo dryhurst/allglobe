@@ -1068,14 +1068,14 @@ addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|SELECT/.test(document.act
 const store=(k,v)=>{try{v===undefined?0:localStorage.setItem(k,JSON.stringify(v));return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const CFG=store('allglobe.alerts')||{},VO=store('allglobe.voice')||{},LOG=[],ACTS=[['notify','nMin','Notify me'],['zoom','zMin','Zoom to it'],['speak','sMin','Read it aloud']];
 const EVL=LAYERS.filter(L=>EV[L.id]);
-/* plans: free shows one feed at a time, Plus shows them all, and Voice adds read-aloud. They are sold in the Android app through Google Play, so the website has every feed but no read-aloud */
+/* plans: free shows one feed at a time, Plus shows them all, and Voice adds read-aloud. They are sold in the Android app through Google Play, and they apply only there: the website has every feed and read-aloud for free */
 const NATIVE=window.AllGlobeNative&&typeof window.AllGlobeNative.plan==='function'?window.AllGlobeNative:null;
 let PLAN=NATIVE?NATIVE.plan():'web';
-const canVoice=()=>PLAN==='voice',feedCap=()=>PLAN==='free'?1:Infinity;
+const canVoice=()=>PLAN==='voice'||PLAN==='web',feedCap=()=>PLAN==='free'?1:Infinity;
 const usedFeeds=()=>LAYERS.filter(L=>L.on||watching(L));
 const feedOK=L=>{const u=usedFeeds();return u.includes(L)||u.length<feedCap()};
 function paywall(why){
-  if(!NATIVE){toast('Read-aloud is part of AllGlobe Voice, in the AllGlobe app for Android.');return}
+  if(!NATIVE)return;
   $('#payWhy').textContent=why==='voice'?'Read-aloud is part of AllGlobe Voice.':why==='feeds'?'The free plan shows one feed at a time. Switch off the one you have on to see another, or subscribe to see them all.':PLAN==='voice'?'You have AllGlobe Voice. Thank you.':PLAN==='plus'?'You have AllGlobe Plus. Thank you.':'You are on the free plan.';
   try{const p=JSON.parse(NATIVE.prices()||'{}');if(p.allglobe_plus)$('#pricePlus').textContent=p.allglobe_plus+' a month';if(p.allglobe_voice)$('#priceVoice').textContent=p.allglobe_voice+' a month'}catch(e){}
   document.querySelectorAll('#pay [data-buy]').forEach(b=>{const v=b.dataset.buy==='allglobe_voice',have=v?PLAN==='voice':PLAN!=='free';b.disabled=have;b.textContent=have?(v||PLAN==='plus'?'Your plan':'Included in Voice'):v?(PLAN==='plus'?'Upgrade to Voice':'Subscribe to Voice'):'Subscribe to Plus'});
@@ -1091,7 +1091,7 @@ function applyPlan(){
   store('allglobe.alerts',CFG);renderAlerts();voiceBox();syncNative()}
 window.__agPlan=p=>{const was=PLAN;PLAN=p;if(p!==was){applyPlan();if(p!=='free'&&$('#pay').style.display!=='none'){$('#pay').style.display='none';toast(p==='voice'?'AllGlobe Voice is on. Thank you.':'AllGlobe Plus is on. Thank you.')}}};
 function voiceBox(){$('#xiPlans').style.display=NATIVE?'':'none';$('#xiVoice').disabled=!canVoice();
-  if(canVoice())xiConnect();else $('#xiStat').textContent=NATIVE?'Read-aloud is part of AllGlobe Voice.':'Read-aloud is part of AllGlobe Voice, in the AllGlobe app for Android.'}
+  if(canVoice())xiConnect();else $('#xiStat').textContent='Read-aloud is part of AllGlobe Voice.'}
 function renderAlerts(){
   const line=(L,[k,lv,label])=>{const c=CFG[L.id]||{};return`<div class="aline"><label><input type="checkbox" data-k="${k}"${c[k]?' checked':''}>${label}</label>${L.metric?`<select data-lv="${lv}"${c[k]?'':' disabled'} aria-label="${label}: minimum intensity">${L.metric.stops.map((s,i)=>`<option value="${i}"${(c[lv]||0)===i?' selected':''}>${esc(L.metric.fmt(s))}</option>`).join('')}</select>`:'<span>every new one</span>'}</div>`};
   $('#arows').innerHTML=`<div class="acard all" data-id="*"><h4>All events <small>switches every source below</small></h4>${ACTS.map(([k,,label])=>`<div class="aline"><label><input type="checkbox" data-k="${k}"${EVL.every(L=>CFG[L.id]?.[k])?' checked':''}>${label}</label><span>for everything</span></div>`).join('')}</div>`+
@@ -1161,7 +1161,7 @@ if(NATIVE)$('#alerts .phead p').insertAdjacentText('beforeend',' Notifications a
 applyPlan();nstat();EVL.forEach(poll);
 
 /* ───────────────────────── update check ───────────────────────── */
-const BUILD='20261206030615';
+const BUILD='20261206032833';
 async function checkUpdate(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=/const BUILD\s*=\s*'([^']+)'/.exec(t);if(m&&m[1]!==BUILD)$('#bUpd').style.display='block'}catch(e){}}
 $('#bUpd').onclick=()=>{location.replace(location.pathname+'?v='+Date.now()+location.hash)};
 setInterval(checkUpdate,180e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
