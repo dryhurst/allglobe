@@ -252,6 +252,7 @@ table.kv td:first-child{color:var(--mute);width:42%;padding-right:8px}
   <div class="plan"><b>AllGlobe Voice</b><em id="priceVoice">$29.99 a month</em><p>Everything in Plus, and new events read aloud in a natural voice.</p><button class="mini" data-buy="allglobe_voice">Subscribe to Voice</button></div>
   <p class="fine">The free plan shows one feed at a time. Subscriptions are billed by Google Play and renew every month until you cancel. You can cancel any time in Google Play. <a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>
   <button class="mini" id="payManage">Manage subscription</button><button class="mini" id="payRestore">Restore purchases</button>
+  <div class="r" style="margin-top:14px;display:flex;gap:8px"><input id="payCode" placeholder="Have a code? Enter it here" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Access code" style="flex:1;min-width:0;padding:7px 9px;border-radius:8px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--cream);font:inherit"><button class="mini" id="payRedeem" style="margin:0">Use code</button></div>
 </div>
 
 <div id="dock" class="glass">
@@ -1082,6 +1083,9 @@ function paywall(why){
   $('#pay').style.display='block'}
 $('#payX').onclick=()=>$('#pay').style.display='none';
 $('#pay').addEventListener('click',e=>{const b=e.target.closest('[data-buy]');if(b&&NATIVE)NATIVE.subscribe(b.dataset.buy)});
+$('#payRedeem').onclick=async()=>{const code=$('#payCode').value.trim().toUpperCase();if(!code||!NATIVE||!NATIVE.setOwner)return;
+  try{const j=await(await xi('/entitlement',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:code})})).json();
+    if(j.plan==='voice'&&/^AGO-/.test(code)){NATIVE.setOwner(code);$('#payCode').value=''}else toast("That code isn't valid. Check it and try again.")}catch(e){toast("Couldn't check the code. Try again in a moment.")}};
 $('#payManage').onclick=()=>NATIVE&&NATIVE.manage();$('#payRestore').onclick=()=>{if(NATIVE){NATIVE.restore();toast('Checking Google Play for your purchases…')}};
 /* tells the Android app which alerts to deliver when AllGlobe is closed */
 function syncNative(){try{if(!NATIVE||!NATIVE.syncAlerts)return;const layers={};EVL.forEach(L=>{const c=CFG[L.id];if(c&&c.notify)layers[L.id]={min:L.metric?L.metric.stops[c.nMin||0]:null}});NATIVE.syncAlerts(JSON.stringify({country:COUNTRY,layers}))}catch(e){}}
@@ -1161,7 +1165,7 @@ if(NATIVE)$('#alerts .phead p').insertAdjacentText('beforeend',' Notifications a
 applyPlan();nstat();EVL.forEach(poll);
 
 /* ───────────────────────── update check ───────────────────────── */
-const BUILD='20261206032833';
+const BUILD='20261206033051';
 async function checkUpdate(){if(!/^https?:/.test(location.protocol))return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text(),m=/const BUILD\s*=\s*'([^']+)'/.exec(t);if(m&&m[1]!==BUILD)$('#bUpd').style.display='block'}catch(e){}}
 $('#bUpd').onclick=()=>{location.replace(location.pathname+'?v='+Date.now()+location.hash)};
 setInterval(checkUpdate,180e3);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
